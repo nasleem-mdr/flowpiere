@@ -242,7 +242,7 @@ const RequisitionContainer = () => {
         // Fetch requisition lines
         const linesRes = await idempiereApi(
           `/models/m_requisitionline?$filter=M_Requisition_ID eq ${reqId}` +
-          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,C_UOM_ID,C_BPartner_ID`
+          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,C_UOM_ID,C_BPartner_ID,Description`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
 
@@ -255,6 +255,7 @@ const RequisitionContainer = () => {
           const vendorId     = fkId(line.C_BPartner_ID);
           const vendorName   = line.C_BPartner_ID?.identifier || line.C_BPartner_ID?.Name || null;
           const lineId       = line.id ?? line.M_RequisitionLine_ID;
+          const lineDesc     = line.Description || '';
 
           const selectedUom = { C_UOM_ID: uomId, Name: uomName, multiplyRate: 1 };
 
@@ -270,6 +271,7 @@ const RequisitionContainer = () => {
             C_UOM_Name:           uomName,
             uomOptions:           [selectedUom],
             selectedUom,
+            Description:          lineDesc,
           };
         });
 
