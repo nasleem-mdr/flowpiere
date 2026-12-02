@@ -57,7 +57,20 @@ const MARGIN = 36;
 const TABLE_BODY_H = 300; // tinggi area tabel (kotak tetap, seperti form kertas)
 
 const qtyFmt = new Intl.NumberFormat("en-US");
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : ""); // dd/mm/yyyy
+// Zona waktu tampilan tetap (bukan zona waktu komputer pembuka), supaya hasil
+// cetak sama di semua komputer.
+const DISPLAY_TZ = "Asia/Jakarta";
+
+// Untuk TIMESTAMP (Created, Updated): dd/mm/yyyy menurut DISPLAY_TZ.
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString("en-GB", { timeZone: DISPLAY_TZ }) : "";
+
+// Untuk kolom tanggal murni (DateDoc): ambil yyyy-mm-dd langsung dari string,
+// tanpa lewat objek Date, jadi tidak bisa bergeser karena zona waktu.
+const fmtDateOnly = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : fmtDate(d);
+};
 
 const getImageSize = (src) =>
   new Promise((resolve, reject) => {
@@ -78,8 +91,22 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
   // ── Data ────────────────────────────────────────────────────────────
   const header = await idempiereApi(
     `/models/m_requisition/${requisitionId}` +
-      `?$select=DocumentNo,DateDoc,Created,Description,DocStatus,AD_Org_ID,CreatedBy,M_Warehouse_ID,M_Requisition_UU`
+      `?$select=DocumentNo,DateDoc,Created,Description,DocStatus,AD_Org_ID,CreatedBy,M_Warehouse_ID,M_Requisition_UU,C_Department_ID`
   );
+
+  // Nama departemen = C_Department.Name (bukan identifier FK, yang bisa saja
+  // berisi gabungan Value + Name tergantung setelan kolom identifier).
+  let departmentName = "";
+  const departmentId = header.C_Department_ID?.id ?? header.C_Department_ID;
+  if (departmentId && typeof departmentId !== "object") {
+    try {
+      const dep = await idempiereApi(`/models/c_department/${departmentId}?$select=Name`);
+      departmentName = dep?.Name || "";
+    } catch (err) {
+      console.warn("[generateRequisitionPDF] Gagal ambil C_Department.Name:", err.message);
+      departmentName = header.C_Department_ID?.identifier || "";
+    }
+  }
 
   const linesRes = await idempiereApi(
     `/models/m_requisitionline` +
@@ -191,8 +218,8 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
 
   const infoRows = [
     ["No. Permintaan", docNo],
-    ["Tanggal", fmtDate(header.DateDoc)],
-    ["Departemen", ""], // judul saja, isi dikosongkan
+    ["Tanggal", fmtDateOnly(header.DateDoc)],
+    ["Departemen", departmentName],
     ["Sub Divisi", ""],
   ];
   infoRows.forEach(([label, val], i) => {
@@ -201,8 +228,15 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
     doc.text(label, MARGIN + 6, ty);
     doc.text(":", MARGIN + 92, ty);
     if (val) {
-      doc.setFont("helvetica", "normal").setFontSize(8);
-      doc.text(String(val), MARGIN + 100, ty);
+      // Perkecil font bila nama terlalu panjang untuk kotak (min 6pt), sisanya dipotong 1 baris.
+      const maxW = boxW - 100 - 6;
+      let fs = 8;
+      doc.setFont("helvetica", "normal").setFontSize(fs);
+      while (fs > 6 && doc.getTextWidth(String(val)) > maxW) {
+        fs -= 0.5;
+        doc.setFontSize(fs);
+      }
+      doc.text(doc.splitTextToSize(String(val), maxW)[0], MARGIN + 100, ty);
     }
   });
 

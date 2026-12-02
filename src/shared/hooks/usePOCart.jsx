@@ -29,7 +29,7 @@ export function usePOCart(initialItems = []) {
     setCart(prev => {
       const key = lineKey(item);
       const idx = prev.findIndex(i => lineKey(i) === key);
-      if (idx >= 0) return prev.map((it, i) => i === idx ? { ...it, Qty: it.Qty + item.Qty } : it);
+      if (idx >= 0) return prev.map((it, i) => i === idx ? { ...it, Qty: it.Qty + item.Qty, Description: it.Description || item.Description || '' } : it);
       return [...prev, item];
     });
   }, []);
@@ -42,7 +42,7 @@ export function usePOCart(initialItems = []) {
       items.forEach(item => {
         const key = lineKey(item);
         const idx = next.findIndex(i => lineKey(i) === key);
-        if (idx >= 0) next[idx] = { ...next[idx], Qty: next[idx].Qty + item.Qty };
+        if (idx >= 0) next[idx] = { ...next[idx], Qty: next[idx].Qty + item.Qty, Description: next[idx].Description || item.Description || '' };
         else next.push(item);
       });
       return next;
@@ -60,6 +60,12 @@ export function usePOCart(initialItems = []) {
 
   const updatePrice = useCallback((key, price) => {
     setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Price: Math.max(price, 0) } : i));
+  }, []);
+
+  // Catatan per baris (C_OrderLine.Description). Bukan bagian dari lineKey,
+  // jadi baris tidak berpindah/ter-merge saat teks diubah.
+  const updateDescription = useCallback((key, text) => {
+    setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Description: text } : i));
   }, []);
 
   // Ganti vendor sebuah baris. Karena vendor adalah bagian dari lineKey,
@@ -147,7 +153,7 @@ export function usePOCart(initialItems = []) {
 
   return {
     cart, setCart, addItem, addItems, removeItem,
-    updateQty, updatePrice, updateVendor, updateUom, clearCart,
+    updateQty, updatePrice, updateVendor, updateUom, updateDescription, clearCart,
     totalItems, totalAmount, vendorGroups,
   };
 }

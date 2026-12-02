@@ -64,6 +64,9 @@ const RequisitionContainer = () => {
   const [warehouses, setWarehouses]           = useState([]);         // list semua WH
   const [selectedWarehouse, setSelectedWarehouse] = useState(null);   // {id, name}
   const [requesterName, setRequesterName]     = useState('');
+  // Departemen (C_Department_ID, kolom custom M_Requisition). '' = belum dipilih.
+  const [departments, setDepartments]         = useState([]);         // [{id, name}]
+  const [departmentId, setDepartmentId]       = useState('');
   // Description manual — diisi user lewat textarea di CartSidebar/CartPanel,
   // dikirim ke submit() menggantikan REQUISITION_CONFIG.DESCRIPTION yang
   // sebelumnya hardcode. Kosong = fallback ke default di useRequisitionSubmit.
@@ -113,6 +116,25 @@ const RequisitionContainer = () => {
   }), [docTypeId, dateRequired, alert]);
 
   const { submit, isSubmitting } = useRequisitionSubmit(requisitionSubmitOptions);
+
+  // ── daftar Departemen (sekali) ─────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await idempiereApi(
+          `/models/c_department?$filter=IsActive eq true&$select=C_Department_ID,Name&$orderby=Name`
+        );
+        const list = (Array.isArray(res.records) ? res.records : [])
+          .map(r => ({ id: r.id ?? r.C_Department_ID, name: r.Name }))
+          .filter(r => r.id != null);
+        if (!cancelled) setDepartments(list);
+      } catch (err) {
+        console.error('[RequisitionContainer] gagal memuat Departemen:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // ── auto-sync antrean Requisition offline ───────────────────────────────
   // Berjalan saat mount (kalau kebetulan online dan ada sisa antrean) dan
@@ -226,9 +248,13 @@ const RequisitionContainer = () => {
         // Description lengkap, jadi diambil ulang langsung dari server.
         try {
           const headerRes = await idempiereApi(
-            `/models/m_requisition/${reqId}?$select=Description,DateRequired`
+            `/models/m_requisition/${reqId}?$select=Description,DateRequired,C_Department_ID`
           );
           setDescription(headerRes.Description || '');
+          {
+            const depId = fkId(headerRes.C_Department_ID) ?? headerRes.C_Department_ID?.id ?? null;
+            setDepartmentId(depId != null ? String(depId) : '');
+          }
           setDateRequired(
             headerRes.DateRequired
               ? headerRes.DateRequired.split('T')[0]
@@ -242,7 +268,7 @@ const RequisitionContainer = () => {
         // Fetch requisition lines
         const linesRes = await idempiereApi(
           `/models/m_requisitionline?$filter=M_Requisition_ID eq ${reqId}` +
-          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,C_UOM_ID,C_BPartner_ID`
+          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,C_UOM_ID,C_BPartner_ID,Description`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
 
@@ -255,6 +281,7 @@ const RequisitionContainer = () => {
           const vendorId     = fkId(line.C_BPartner_ID);
           const vendorName   = line.C_BPartner_ID?.identifier || line.C_BPartner_ID?.Name || null;
           const lineId       = line.id ?? line.M_RequisitionLine_ID;
+          const lineDesc     = line.Description || '';
 
           const selectedUom = { C_UOM_ID: uomId, Name: uomName, multiplyRate: 1 };
 
@@ -270,6 +297,7 @@ const RequisitionContainer = () => {
             C_UOM_Name:           uomName,
             uomOptions:           [selectedUom],
             selectedUom,
+            Description:          lineDesc,
           };
         });
 
@@ -288,6 +316,7 @@ const RequisitionContainer = () => {
     setIsEditMode(false);
     setEditRequisitionId(null);
     setDescription('');
+    setDepartmentId('');
     setDateRequired(new Date().toISOString().split('T')[0]);
     clearCart();
     navigate('/requisition', { replace: true, state: {} });
@@ -380,7 +409,7 @@ useEffect(() => {
     const result = await submit(
       cart, requesterName, selectedWarehouse?.id,
       editRequisitionId, description, dateRequired, mode,
-      { attachments: att.stagedFiles }
+      { attachments: att.stagedFiles, departmentId: departmentId || null }
     );
     // submit() sekarang selalu mengembalikan object dengan flag `success`
     // (bukan null saat gagal), jadi cek eksplisit di sini — sebelumnya
@@ -395,6 +424,9 @@ useEffect(() => {
       setIsEditMode(false);
       setEditRequisitionId(null);
       setDescription('');
+      // Departemen dipertahankan untuk dokumen baru berikutnya; hanya direset
+      // setelah mengedit dokumen lama (nilainya berasal dari dokumen itu).
+      if (editRequisitionId) setDepartmentId('');
       setDateRequired(new Date().toISOString().split('T')[0]);
       navigate('/requisition', { replace: true, state: {} });
       
@@ -594,6 +626,59 @@ useEffect(() => {
                 style={{ background: '#1e3a5f', color: '#e0eaff' }}
               >
                 🏭 {wh.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Departemen */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          background: 'rgba(255,255,255,0.12)',
+          border: '1px solid rgba(255,255,255,0.25)',
+          borderRadius: '3px',
+          padding: '3px 10px 3px 12px',
+          height: '25px',
+        }}>
+          <span style={{
+            fontSize: '10px',
+            fontWeight: 600,
+            color: '#374151',
+            textTransform: 'uppercase',
+            letterSpacing: '0.4px',
+            whiteSpace: 'nowrap',
+          }}>
+            Departemen:
+          </span>
+          <select
+            value={departmentId}
+            onChange={(e) => setDepartmentId(e.target.value)}
+            disabled={departments.length === 0}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '2px 0',
+              fontSize: '11px',
+              fontWeight: 500,
+              color: '#374151',
+              cursor: departments.length === 0 ? 'default' : 'pointer',
+              outline: 'none',
+              maxWidth: isDesktop ? '160px' : '110px',
+              colorScheme: 'dark',
+            }}
+          >
+            <option value="" style={{ background: '#1e3a5f', color: '#e0eaff' }}>
+              {departments.length === 0 ? '—' : '— Pilih —'}
+            </option>
+            {departments.map(d => (
+              <option
+                key={d.id}
+                value={d.id}
+                style={{ background: '#1e3a5f', color: '#e0eaff' }}
+              >
+                {d.name}
               </option>
             ))}
           </select>

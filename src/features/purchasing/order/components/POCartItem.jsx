@@ -29,7 +29,7 @@ const fmtQty = (n) => {
 // Dihitung dari Qty SAAT INI (bukan angka statis), jadi tetap akurat kalau
 // user mengubah Qty lewat QtyStepper di bawah — preview ikut update live.
 // ─────────────────────────────────────────────────────────────────────────────
-const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick }) => {
+const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange }) => {
   const lineAmount = item.Qty * (item.Price || 0);
   const hasVendor = !!item.C_BPartner_ID;
 
@@ -98,6 +98,22 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
 
         <QtyStepper value={item.Qty} onChange={q => onQtyChange(itemKey, q)} size="sm" />
       </div>
+
+      {(onLineDescriptionChange || item.Description) && (
+        <input
+          type="text"
+          maxLength={255}
+          placeholder="Catatan baris (opsional)"
+          value={item.Description || ''}
+          readOnly={!onLineDescriptionChange}
+          onChange={e => onLineDescriptionChange?.(itemKey, e.target.value)}
+          style={{
+            width: '100%', boxSizing: 'border-box', marginTop: '8px', padding: '5px 8px',
+            border: `1px solid ${COLOR.border}`, borderRadius: RADIUS.sm,
+            fontSize: '12px', color: COLOR.textDk, background: '#fff',
+          }}
+        />
+      )}
 
       <div style={{ textAlign: 'right', marginTop: '6px', fontSize: '12px', fontWeight: 700, color: COLOR.textDk }}>
         = {formatCurrency(lineAmount)}

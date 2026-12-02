@@ -26,6 +26,9 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
       onReqIdCreated = null,
       offlineId = null,
       attachments = [],
+      // C_Department_ID (kolom custom M_Requisition). Opsional; dikirim dari
+      // form, dan ikut tersimpan di antrean offline.
+      departmentId = null,
     } = syncOptions;
 
     if (cart.length === 0) {
@@ -73,6 +76,7 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
           dateRequired: resolvedDateRequired,
           submitMode,
           docTypeId: resolvedDocTypeId,
+          departmentId,
           userId,
           orgId,
           clientId,
@@ -116,6 +120,9 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
         const uomId      = item.selectedUom?.C_UOM_ID || item.C_UOM_ID;
         const qtyEntered = parseFloat(item.Qty);
         const qtyBase    = toBaseQty(qtyEntered, item.selectedUom);
+        // Description per baris (diisi user lewat CartItem). Hanya dikirim
+        // kalau ada isinya.
+        const lineDescription = String(item.Description ?? item.description ?? '').trim();
 
         const basePayload = {
           AD_Org_ID:        { id: orgId },
@@ -124,6 +131,7 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
           C_UOM_ID:         { id: parseInt(uomId) },
           Qty:              qtyBase,
           ...(item.VendorId ? { C_BPartner_ID: { id: parseInt(item.VendorId) } } : {}),
+          ...(lineDescription ? { Description: lineDescription } : {}),
         };
 
         try {
@@ -154,6 +162,7 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
             DateRequired:   resolvedDateRequired,
             DateDoc:        resolvedDateRequired,
             Description:    resolvedDescription,
+            ...(departmentId ? { C_Department_ID: { id: parseInt(departmentId) } } : {}),
           }),
         });
 
@@ -192,6 +201,7 @@ export function useRequisitionSubmit({ docTypeId, description: defaultDescriptio
             DateRequired:   resolvedDateRequired,
             DateDoc:        resolvedDateRequired,
             Description:    resolvedDescription,
+            ...(departmentId ? { C_Department_ID: { id: parseInt(departmentId) } } : {}),
             IsActive:       true,
           }),
         });

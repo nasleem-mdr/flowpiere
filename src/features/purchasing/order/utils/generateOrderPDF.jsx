@@ -27,9 +27,28 @@ const MARGIN = 36;
 const BLUE = [0, 0, 220];
 const HIDDEN_NODES = ["(start)", "(docauto)", "(completedocument)"];
 
+// Penanda otomatis dari usePurchaseOrderSubmit: baris berasal dari FPB dan user
+// tidak mengisi catatan baris. Penanda ini tetap dicetak di baris bawah nama
+// produk, sedangkan catatan user dicetak di samping nama produk ("Produk / Catatan").
+const REF_FPB_RE = /^Ref\. FPB Line #\d+$/;
+
 const qtyFmt = new Intl.NumberFormat("en-US");
 const moneyFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB") : ""); // dd/mm/yyyy
+
+// Zona waktu tampilan tetap (bukan zona waktu komputer pembuka), supaya hasil
+// cetak sama di semua komputer.
+const DISPLAY_TZ = "Asia/Jakarta";
+
+// Untuk TIMESTAMP: dd/mm/yyyy menurut DISPLAY_TZ.
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString("en-GB", { timeZone: DISPLAY_TZ }) : "";
+
+// Untuk kolom tanggal murni (DateOrdered, DatePromised): ambil yyyy-mm-dd langsung
+// dari string, tanpa lewat objek Date, jadi tidak bisa bergeser karena zona waktu.
+const fmtDateOnly = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : fmtDate(d);
+};
 
 const getImageSize = (src) =>
   new Promise((resolve, reject) => {
@@ -190,7 +209,7 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
     const lbl1 = "Tanggal : ";
     doc.text(lbl1, x, infoY + 14);
     const dx = x + doc.getTextWidth(lbl1);
-    const d1 = fmtDate(header.DateOrdered);
+    const d1 = fmtDateOnly(header.DateOrdered);
     doc.setFont("courier", "bold").setTextColor(...BLUE);
     doc.text(d1, dx, infoY + 14);
     doc.setLineWidth(0.5).line(dx, infoY + 17, dx + doc.getTextWidth(d1), infoY + 17).setLineWidth(0.8);
@@ -199,7 +218,7 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
     const lbl2 = "Tanggal Pengiriman : ";
     doc.text(lbl2, x, infoY + 29);
     doc.setFont("courier", "bold").setTextColor(...BLUE);
-    doc.text(fmtDate(header.DatePromised), x + doc.getTextWidth(lbl2), infoY + 29);
+    doc.text(fmtDateOnly(header.DatePromised), x + doc.getTextWidth(lbl2), infoY + 29);
     doc.setFont("courier", "normal").setTextColor(0, 0, 0);
   });
 
@@ -226,9 +245,18 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
     head: [["No", "Description", "Qty", "Unit", "Price/Unit", "Total"]],
     body: lines.map((l, idx) => {
       const prod = cleanIdentifier(l.M_Product_ID?.identifier) || "-";
+      const desc = String(l.Description || "").trim();
+
+      // Catatan user → di samping nama produk: "Air Mineral / Aqua".
+      // Penanda "Ref. FPB Line #N" tetap di baris bawah.
+      let descCell = prod;
+      if (desc) {
+        descCell = REF_FPB_RE.test(desc) ? `${prod}\n${desc}` : `${prod} / ${desc}`;
+      }
+
       return [
         idx + 1,
-        l.Description ? `${prod}\n${l.Description}` : prod,
+        descCell,
         qtyFmt.format(l.QtyEntered ?? 0),
         l.C_UOM_ID?.identifier || "-",
         qtyFmt.format(l.PriceEntered ?? 0),

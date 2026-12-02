@@ -15,7 +15,7 @@ import '@/css/POCartSidebar.css';
 // POCartSidebar.jsx
 // ─────────────────────────────────────────────────────────────────────────────
 const POCartSidebar = ({
-  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick,
+  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange,
   onClearCart, totalItems, totalAmount, summaryRight,
   title = '🧾 Daftar Purchase Order',
   onSubmitDraft, onSubmitComplete, 
@@ -155,6 +155,7 @@ const POCartSidebar = ({
                   onQtyChange={onQtyChange}
                   onPriceChange={onPriceChange}
                   onVendorClick={onVendorClick}
+                  onLineDescriptionChange={onLineDescriptionChange}
                 />
               ))}
             </div>

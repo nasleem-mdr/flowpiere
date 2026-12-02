@@ -94,6 +94,18 @@ async function uploadOrderAttachments(orderId, files) {
   }
 }
 
+// Description C_OrderLine:
+//   - kalau user mengisi catatan baris (item.Description) → catatan itu yang dipakai
+//     dan MENGGANTIKAN penanda FPB;
+//   - kalau kosong dan baris berasal dari FPB → "Ref. FPB Line #N";
+//   - selain itu kosong.
+// Maks 255 karakter (panjang kolom C_OrderLine.Description).
+const buildLineDescription = (item) => {
+  const note = String(item.Description ?? '').trim();
+  const ref  = item.sourceRequisitionLineId ? `Ref. FPB Line #${item.sourceRequisitionLineId}` : '';
+  return (note || ref).slice(0, 255);
+};
+
 export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { fetchUomOptions, toBaseQty } = useUomConversion();
@@ -168,15 +180,14 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
     const priceEntered = parseFloat(item.Price || 0);
     const qtyOrdered   = await resolveQtyOrdered(item, qtyEntered);
     const priceActual  = qtyOrdered > 0 ? (priceEntered * qtyEntered) / qtyOrdered : priceEntered;
+    const lineDescription = buildLineDescription(item);
     return {
       C_UOM_ID:     { id: parseInt(item.C_UOM_ID) },
       QtyEntered:   qtyEntered,
       QtyOrdered:   qtyOrdered,
       PriceEntered: priceEntered,
       PriceActual:  priceActual,
-      ...(item.sourceRequisitionLineId
-        ? { Description: `Ref. FPB Line #${item.sourceRequisitionLineId}` }
-        : {}),
+      ...(lineDescription ? { Description: lineDescription } : {}),
     };
   }, [resolveQtyOrdered]);
 
@@ -215,9 +226,10 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   // untuk baris yang sebenarnya tidak perlu diubah struktural-nya).
   const updateOrderLine = useCallback(async (lineId, item, submitMode) => {
     const payload = await buildLinePayload(item);
+    // Saat UPDATE, Description yang dikosongkan user harus ikut terhapus di server.
     await idempiereApi(`/models/c_orderline/${lineId}`, {
       method: 'PUT',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, Description: payload.Description ?? null }),
     });
     return linkFpbIfNeeded(item, lineId, submitMode);
   }, [buildLinePayload, linkFpbIfNeeded]);
@@ -264,7 +276,26 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   return { docNo: draftRes.DocumentNo || `PO-${orderId}`, status: 'Draft', currencyIso };
   }, []);
 
-  const submit = useCallback(async (cart, { warehouseId, description, submitMode = 'complete', editOrderId = null, dateOrdered = null, attachments = [] } = {}) => {
+  // Payment Term default vendor: PO_PaymentTerm_ID (syarat bayar pembelian) di
+  // C_BPartner; kalau kosong, fallback ke C_PaymentTerm_ID. null kalau tidak ada.
+  const fetchVendorPaymentTermId = useCallback(async (vendorId) => {
+    try {
+      const bp = await idempiereApi(
+        `/models/c_bpartner/${vendorId}?$select=PO_PaymentTerm_ID,C_PaymentTerm_ID`
+      );
+      return (
+        fkId(bp?.PO_PaymentTerm_ID) ?? bp?.PO_PaymentTerm_ID?.id ??
+        fkId(bp?.C_PaymentTerm_ID)  ?? bp?.C_PaymentTerm_ID?.id ?? null
+      );
+    } catch (err) {
+      console.error(`[usePurchaseOrderSubmit] gagal ambil Payment Term vendor #${vendorId}:`, err);
+      return null;
+    }
+  }, []);
+
+  // paymentTermId: pilihan user di header (berlaku utk semua PO pada submit ini).
+  // null = pakai default tiap vendor (dari C_BPartner).
+  const submit = useCallback(async (cart, { warehouseId, description, submitMode = 'complete', editOrderId = null, dateOrdered = null, paymentTermId = null, attachments = [] } = {}) => {
     if (cart.length === 0) {
       onError?.('Daftar Purchase Order masih kosong!');
       return { results: null, hadError: true };
@@ -352,7 +383,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         // ── Ambil lines lama (dengan detail lengkap, utk matching & compare) ─
         const oldLinesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${editOrderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description`
         );
         const oldLines = Array.isArray(oldLinesRes.records) ? oldLinesRes.records : [];
 
@@ -397,6 +428,8 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             DateOrdered:             orderDateISO,
             DateAcct:                orderDateISO,
             Description:             finalDescription,
+            // Mode edit: hanya diubah kalau ada Payment Term terpilih; kalau tidak, biarkan nilai lama.
+            ...(paymentTermId ? { C_PaymentTerm_ID: { id: parseInt(paymentTermId) } } : {}),
           }),
         });
 
@@ -432,7 +465,11 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             const oldUomId        = fkId(oldData?.C_UOM_ID) ?? oldData?.C_UOM_ID?.id;
             const oldPriceEntered = parseFloat(oldData?.PriceEntered ?? oldData?.PriceActual ?? 0);
 
+            const oldDescription = String(oldData?.Description ?? '').trim();
+            const newDescription = buildLineDescription(item);
+
             const isUnchanged =
+              oldDescription === newDescription &&
               Math.abs(oldQtyEntered - newQtyEntered) < 0.0001 &&
               Number(oldUomId) === Number(newUomId) &&
               Math.abs(oldPriceEntered - newPriceEntered) < 1; // toleransi kecil pembulatan rupiah
@@ -545,6 +582,8 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             throw new Error(`Vendor "${vendorName}" tidak memiliki alamat aktif (C_BPartner_Location).\nTambahkan alamat vendor terlebih dahulu di Business Partner.`);
           }
 
+          const termId = paymentTermId ?? (await fetchVendorPaymentTermId(vendorId));
+
           const headerRes = await idempiereApi('/models/c_order', {
             method: 'POST',
             body: JSON.stringify({
@@ -560,6 +599,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
               IsSOTrx:                false,
               Description:            finalDescription,
               IsActive:               true,
+              ...(termId ? { C_PaymentTerm_ID: { id: parseInt(termId) } } : {}),
               ...(userId ? { SalesRep_ID: { id: parseInt(userId) } } : {}),
             }),
           });
@@ -631,7 +671,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
     } finally {
       setIsSubmitting(false);
     }
-  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, linkFpbIfNeeded, finalizeOrder, unmarkRequisitionLineOrdered]);
+  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, linkFpbIfNeeded, finalizeOrder, unmarkRequisitionLineOrdered, fetchVendorPaymentTermId]);
   triggerPurchasingRefresh();
   return { submit, isSubmitting };
 }

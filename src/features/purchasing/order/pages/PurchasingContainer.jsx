@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 import {
@@ -116,6 +116,11 @@ const PurchasingContainer = () => {
   const [loadingEditOrder, setLoadingEditOrder] = useState(false);
   // Tanggal pemesanan — dasar tanggal PO; di Cash Purchase juga dasar Receipt, Invoice & AP Payment.
   const [dateOrdered, setDateOrdered] = useState(todayLocalISO);
+  // Payment Term (header PO). '' = default tiap vendor (dari C_BPartner).
+  // paymentTermTouched: true kalau user memilih manual / sedang edit PO → auto-default dimatikan.
+  const [paymentTerms, setPaymentTerms] = useState([]);
+  const [paymentTermId, setPaymentTermId] = useState('');
+  const [paymentTermTouched, setPaymentTermTouched] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const att = useAttachments('c_order', editOrderId);
   const attachCount = att.staged.length + att.existing.length;
@@ -124,7 +129,7 @@ const PurchasingContainer = () => {
 
   const { products, loading: productsLoading, fetchProducts, search, searchValue, setSearchValue } = useProductSearch();
   const {
-    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor,
+    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor, updateDescription,
     clearCart, totalItems, totalAmount, vendorGroups,
   } = usePOCart();
   const { fetchDefaultVendor } = useProductVendorInfo();
@@ -334,6 +339,54 @@ useEffect(() => {
 // eslint-disable-next-line react-hooks/exhaustive-deps
 }, []);
 
+  // ── Daftar Payment Term (sekali) ──────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await idempiereApi(
+          `/models/c_paymentterm?$filter=IsActive eq true&$select=C_PaymentTerm_ID,Name&$orderby=Name`
+        );
+        const list = (Array.isArray(res.records) ? res.records : [])
+          .map(r => ({ id: r.id ?? r.C_PaymentTerm_ID, name: r.Name }))
+          .filter(r => r.id != null);
+        if (!cancelled) setPaymentTerms(list);
+      } catch (err) {
+        console.error('[PurchasingContainer] gagal memuat Payment Term:', err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // ── Default Payment Term dari vendor ──────────────────────────────────
+  // Kalau cart berisi tepat 1 vendor dan user belum memilih manual, dropdown
+  // diisi dengan Payment Term vendor itu (PO_PaymentTerm_ID, fallback C_PaymentTerm_ID).
+  // Kalau vendor > 1 → '' (tiap PO memakai default vendornya masing-masing saat submit).
+  const cartVendorKey = useMemo(() => {
+    const ids = [...new Set(cart.map(i => i.C_BPartner_ID).filter(Boolean).map(String))];
+    return ids.length === 1 ? ids[0] : '';
+  }, [cart]);
+
+  useEffect(() => {
+    if (editOrderId || paymentTermTouched) return;
+    if (!cartVendorKey) { setPaymentTermId(''); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const bp = await idempiereApi(
+          `/models/c_bpartner/${cartVendorKey}?$select=PO_PaymentTerm_ID,C_PaymentTerm_ID`
+        );
+        const termId =
+          fkId(bp?.PO_PaymentTerm_ID) ?? bp?.PO_PaymentTerm_ID?.id ??
+          fkId(bp?.C_PaymentTerm_ID)  ?? bp?.C_PaymentTerm_ID?.id ?? null;
+        if (!cancelled) setPaymentTermId(termId != null ? String(termId) : '');
+      } catch {
+        if (!cancelled) setPaymentTermId('');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [cartVendorKey, editOrderId, paymentTermTouched]);
+
   // ── Load PO untuk mode edit (dikirim dari PurchasingList.jsx) ──────────
   // editOrder yang dikirim HANYA berisi field header C_Order (lihat
   // handleEdit() di PurchasingList.jsx) — TIDAK ada line item-nya. Jadi di
@@ -358,7 +411,7 @@ useEffect(() => {
         // ── Ambil semua line PO ini ──────────────────────────────────────
         const linesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${orderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
         if (lines.length === 0) {
@@ -399,6 +452,12 @@ useEffect(() => {
           const qtyEntered  = parseFloat(line.QtyEntered ?? line.QtyOrdered ?? 0);
           const qtyOrdered  = parseFloat(line.QtyOrdered ?? qtyEntered);
           const reqLineId   = reqLineByOrderLine.get(String(lineId)) || null;
+          // "Ref. FPB Line #N" hanya dipakai otomatis saat submit kalau user
+          // tidak mengisi catatan (usePurchaseOrderSubmit), jadi bukan
+          // catatan user — dibuang di sini supaya kolom catatan tetap kosong.
+          const lineDesc    = String(line.Description || '')
+            .replace(/(?:^|\s*\|\s*)Ref\. FPB Line #\d+\s*$/, '')
+            .trim();
 
           return {
             M_Product_ID: productId,
@@ -413,6 +472,7 @@ useEffect(() => {
             C_BPartner_ID: vendorId,
             VendorName:    vendorName,
             C_BPartner_Location_ID: vendorLocId,
+            Description:   lineDesc,
             // Kalau line ini masih ter-link ke FPB, bawa referensinya supaya
             // usePurchaseOrderSubmit.jsx bisa re-link/re-mark saat submit ulang.
             ...(reqLineId ? { sourceRequisitionLineId: reqLineId, BaseQty: qtyOrdered } : {}),
@@ -431,6 +491,16 @@ useEffect(() => {
           } catch { /* fallback hari ini */ }
         }
         setDateOrdered(orderDate || todayLocalISO());
+        // Payment Term PO yang diedit (nilai tersimpan, bukan default vendor).
+        let termId = fkId(editOrder.C_PaymentTerm_ID) ?? editOrder.C_PaymentTerm_ID?.id ?? null;
+        if (termId == null) {
+          try {
+            const o = await idempiereApi(`/models/c_order/${orderId}?$select=C_PaymentTerm_ID`);
+            termId = fkId(o?.C_PaymentTerm_ID) ?? o?.C_PaymentTerm_ID?.id ?? null;
+          } catch { /* biarkan kosong → nilai lama di server tidak diubah */ }
+        }
+        setPaymentTermTouched(true);
+        setPaymentTermId(termId != null ? String(termId) : '');
         // Document Type PO yang diedit tidak bisa diganti — hanya ditampilkan.
         let dtName = editOrder.C_DocTypeTarget_ID?.identifier || editOrder.C_DocType_ID?.identifier || null;
         if (!dtName) {
@@ -473,6 +543,8 @@ useEffect(() => {
     clearCart();
     setDescription('');
     setDateOrdered(todayLocalISO());
+    setPaymentTermTouched(false);
+    setPaymentTermId('');
     setEditOrderId(null);
     setEditOrderDocNo(null);
     setEditOrderStatus(null);
@@ -561,6 +633,8 @@ useEffect(() => {
     clearCart();
     setDescription('');
     setDateOrdered(todayLocalISO());
+    setPaymentTermTouched(false);
+    setPaymentTermId('');
   }, [clearCart]);
 
   const handleImportFromRequisition = useCallback((cartItems, requisition) => {
@@ -643,6 +717,7 @@ useEffect(() => {
       submitMode,
       editOrderId,   // ← null di mode normal, terisi di mode edit
       dateOrdered,
+      paymentTermId: paymentTermId || null,   // null = default tiap vendor
       attachments: att.stagedFiles,   // File[] — diunggah ke tiap PO oleh hook
     });
     if (!results || results.length === 0) return;
@@ -657,6 +732,8 @@ useEffect(() => {
     setEditDocTypeName(null);
   
     setDateOrdered(todayLocalISO());
+    setPaymentTermTouched(false);
+    setPaymentTermId('');
 
     if (hadError) setPendingSuccessOpen(true);
     else setSuccessOpen(true);
@@ -907,6 +984,47 @@ useEffect(() => {
               }}
             />
         </div>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            background: 'rgba(255,255,255,0.18)',
+            border: '1px solid rgba(255,255,255,0.3)',
+            borderRadius: '3px',
+            padding: '2px 8px 2px 10px',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '10px', fontWeight: 600, color: '#000',
+              textTransform: 'uppercase', letterSpacing: '0.4px', whiteSpace: 'nowrap',
+            }}
+          >
+            Payment Term:
+          </span>
+          <select
+            value={paymentTermId}
+            onChange={e => {
+              setPaymentTermId(e.target.value);
+              setPaymentTermTouched(e.target.value !== '');
+            }}
+            disabled={!canSubmitPO}
+            title="Syarat pembayaran PO. Default mengikuti vendor (C_BPartner); pilih untuk mengganti."
+            style={{
+              background: 'transparent', border: 'none', padding: '2px 4px', fontSize: '11px',
+              color: '#000f', cursor: canSubmitPO ? 'pointer' : 'default', outline: 'none',
+              maxWidth: isDesktop ? '180px' : '120px', colorScheme: 'dark',
+            }}
+          >
+            <option value="" style={{ background: '#1e3a5f', color: '#e0eaff' }}>Default vendor</option>
+            {paymentTerms.map(pt => (
+              <option key={pt.id} value={pt.id} style={{ background: '#1e3a5f', color: '#e0eaff' }}>
+                {pt.name}
+              </option>
+            ))}
+          </select>
+        </div>
             
       </div>
 
@@ -1068,6 +1186,7 @@ useEffect(() => {
             onQtyChange={updateQty}
             onUomChange={handleCartUomChange}
             onPriceChange={updatePrice}
+            onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
             onVendorClick={handleVendorClick}
             onClearCart={canSubmitPO ? handleClearCart : undefined}
             totalItems={totalItems}
@@ -1098,6 +1217,7 @@ useEffect(() => {
           onRemove={removeItem}
           onQtyChange={updateQty}
           onPriceChange={updatePrice}
+          onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
           onUomChange={handleCartUomChange}
           onVendorClick={handleVendorClick}
           onClearCart={canSubmitPO ? handleClearCart : undefined}

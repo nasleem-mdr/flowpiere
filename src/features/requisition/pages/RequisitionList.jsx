@@ -53,6 +53,7 @@ const RequisitionList = () => {
     const [startDate, setStartDate]         = useState(todayStr);
     const [endDate, setEndDate]             = useState(todayStr);
     const [printingList, setPrintingList]   = useState(false);
+    const [showAllOption, setShowAllOption] = useState('N');
     
     // State untuk mendeteksi apakah layar mobile (lebar < 768px)
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
@@ -93,19 +94,22 @@ const RequisitionList = () => {
     };
 
     const buildFilterClause = useCallback((loginUserId) => {
-        let filterClause =
-            ` CreatedBy eq ${loginUserId}` +
-            ` and Created ge ${startDate}T00:00:00Z` +
-            ` and Created le ${endDate}T23:59:59Z`;
+        const conditions = [
+            `Created ge ${startDate}T00:00:00Z`,
+            `Created le ${endDate}T23:59:59Z`,
+        ];
 
+        if (showAllOption !== 'Y' && loginUserId) {
+            conditions.unshift(`CreatedBy eq ${loginUserId}`);
+        }
         if (search) {
-            filterClause += ` and contains(tolower(DocumentNo),'${search.toLowerCase()}')`;
+            conditions.push(`contains(tolower(DocumentNo),'${search.toLowerCase()}')`);
         }
         if (statusFilter && statusFilter !== "ALL") {
-            filterClause += ` and DocStatus eq '${statusFilter}'`;
+            conditions.push(`DocStatus eq '${statusFilter}'`);
         }
-        return filterClause;
-    }, [search, startDate, endDate, statusFilter]);
+        return conditions.join(' and ');
+    }, [search, startDate, endDate, statusFilter, showAllOption]);
 
     const fetchRequisitions = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
@@ -239,16 +243,20 @@ const RequisitionList = () => {
 
     const fetchAllRequisitionsForPrint = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
-        if (!loginUserId) return [];
+        if (showAllOption !== 'Y' && !loginUserId) return [];
 
-        let filterClause =
-            ` CreatedBy eq ${loginUserId}` +
-            ` and Created ge ${startDate}T00:00:00Z` +
-            ` and Created le ${endDate}T23:59:59Z`;
+        const conditions = [
+            `Created ge ${startDate}T00:00:00Z`,
+            `Created le ${endDate}T23:59:59Z`,
+        ];
 
-        if (search) {
-            filterClause += ` and contains(tolower(DocumentNo),'${search.toLowerCase()}')`;
+        if (showAllOption !== 'Y' && loginUserId) {
+            conditions.unshift(`CreatedBy eq ${loginUserId}`);
         }
+        if (search) {
+            conditions.push(`contains(tolower(DocumentNo),'${search.toLowerCase()}')`);
+        }
+        const filterClause = conditions.join(' and ');
 
         const res = await idempiereApi(
             `/models/m_requisition` +
@@ -259,7 +267,7 @@ const RequisitionList = () => {
         );
 
         return Array.isArray(res.records) ? res.records : [];
-    }, [search, startDate, endDate]);
+    }, [search, startDate, endDate, showAllOption]);
 
     const handlePrintList = async () => {
         setPrintingList(true);
@@ -396,6 +404,12 @@ const RequisitionList = () => {
         setOffset(0);
     };
 
+    const handleShowAllChange = (checked) => {
+        setShowAllOption(checked ? 'Y' : 'N');
+        setSelected(new Map());
+        setOffset(0);
+    };
+
     const handleFilterChange = (val) => {
         setStatusFilter(val);
         setOffset(0);
@@ -452,6 +466,17 @@ const RequisitionList = () => {
                         onChange={(e) => handleEndDateChange(e.target.value)}
                         style={styles.dateInput}
                     />
+                </div>
+                <div style={styles.dateFieldCheckbox}>
+                    <label style={styles.checkboxLabel}>
+                        <input
+                            type="checkbox"
+                            checked={showAllOption === 'Y'}
+                            onChange={(e) => handleShowAllChange(e.target.checked)}
+                            style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                        />
+                        Tampilkan Semua User
+                    </label>
                 </div>
             </div>
 

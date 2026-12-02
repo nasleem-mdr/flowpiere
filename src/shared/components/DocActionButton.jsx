@@ -6,7 +6,7 @@ import { getAvailableActions } from "@/shared/docAction/docActionConfig";
  * Tombol Close/Void generik.
  * items: [{ id, documentNo, status }] — satu dokumen (tombol per baris) atau banyak (aksi massal).
  */
-export default function DocActionButton({ tableName, items, label = "⛔ Close / Void", onDone, style }) {
+export default function DocActionButton({ tableName, items, label = "⛔", onDone, style }) {
   const [open, setOpen] = useState(false);
   const eligible = items.filter((i) => getAvailableActions(tableName, i.status).length > 0);
   const disabled = eligible.length === 0;
