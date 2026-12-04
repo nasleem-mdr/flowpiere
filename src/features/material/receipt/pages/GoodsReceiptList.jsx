@@ -19,6 +19,7 @@ import { useOrgInfo } from "@/shared/hooks/useOrgInfo";
 import { idempiereApi } from "@/api/idempiereApi";
 import { listPageStyles as styles } from "@/utils/listPageStyles";
 import { generateGoodsReceiptPDF } from "@/features/material/receipt/utils/generateGoodsReceiptPDF";
+import GoodsReceiptPreviewModal from "@/features/material/receipt/components/GoodsReceiptPreviewModal";
 import "@/App.css";
 
 const GoodsReceiptList = () => {
@@ -31,6 +32,7 @@ const GoodsReceiptList = () => {
     const [totalRecords, setTotalRecords] = useState(0);
     const [chargeAmtAll, setChargeAmtAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
+    const [previewGoodsReceipt, setPreviewGoodsReceipt] = useState(null);   // dokumen yang sedang di-preview
     const [statusFilter, setStatusFilter] = useState("ALL");
     const [startDate, setStartDate]       = useState(todayStr);
     const [endDate, setEndDate]           = useState(todayStr);
@@ -255,6 +257,16 @@ const GoodsReceiptList = () => {
                     {isDownloading ? "⏳" : "⬇️"} {!isMobile && "Download"}
                 </button>
 
+                {/* Tombol Preview (modal) — bisa untuk semua status, termasuk Draft */}
+                <button
+                    onClick={() => setPreviewGoodsReceipt(item)}
+                    style={{ ...btnStyle, backgroundColor: "#00897b", cursor: "pointer" }}
+                    title="Preview dokumen Penerimaan Barang"
+                >
+                    <span>👁️</span>
+                    {!isMobile && <span>Preview</span>}
+                </button>
+
                 {/* Tombol Workflow Progress */}
                 <WorkflowProgressButton
                     tableName="M_InOut"
@@ -275,6 +287,12 @@ const GoodsReceiptList = () => {
         );
     };
     
+    const handleShowAllChange = (checked) => {
+        setShowAllOption(checked ? 'Y' : 'N');
+        setSelected(new Map());
+        setOffset(0);
+    };
+
     const handleStartDateChange = (val) => {
         setStartDate(val);
         setOffset(0);
@@ -333,6 +351,17 @@ const GoodsReceiptList = () => {
                         style={styles.dateInput}
                     />
                 </div>
+                <div style={styles.dateFieldCheckbox}>
+                    <label style={styles.checkboxLabel}>
+                        <input
+                            type="checkbox"
+                            checked={showAllOption === 'Y'}
+                            onChange={(e) => handleShowAllChange(e.target.checked)}
+                            style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                        />
+                        Tampilkan Semua User
+                    </label>
+                </div>
             </div>
 
             <div style={styles.tableResponsiveContainer}>
@@ -348,6 +377,14 @@ const GoodsReceiptList = () => {
                     summaryRow={{ columnKey: "TotalLines", value: chargeAmtFormatted, label: "Total Semua" }}
                 />
             </div>
+
+            {previewGoodsReceipt && (
+                <GoodsReceiptPreviewModal
+                    goodsReceipt={previewGoodsReceipt}
+                    orgInfo={orgInfo}
+                    onClose={() => setPreviewGoodsReceipt(null)}
+                />
+            )}
         </div>
     );
 };

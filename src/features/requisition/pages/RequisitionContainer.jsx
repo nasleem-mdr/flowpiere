@@ -7,7 +7,7 @@ import { useRequisitionSubmit } from '@/features/requisition/hooks/useRequisitio
 import { useOfflineRequisitionSync } from '@/features/requisition/hooks/useOfflineRequisitionSync';
 
 // 3. Feature Component
-import { RequisitionSuccessModal } from '@/features/requisition/components';
+import { RequisitionSuccessModal, RequisitionConfirmModal } from '@/features/requisition/components';
 
 // 4. Shared Hooks
 import { 
@@ -67,6 +67,9 @@ const RequisitionContainer = () => {
   // Departemen (C_Department_ID, kolom custom M_Requisition). '' = belum dipilih.
   const [departments, setDepartments]         = useState([]);         // [{id, name}]
   const [departmentId, setDepartmentId]       = useState('');
+  const [departmentsLoading, setDepartmentsLoading] = useState(true);
+  const [confirmOpen, setConfirmOpen]               = useState(false);
+  const [pendingMode, setPendingMode]               = useState('complete');
   // Description manual — diisi user lewat textarea di CartSidebar/CartPanel,
   // dikirim ke submit() menggantikan REQUISITION_CONFIG.DESCRIPTION yang
   // sebelumnya hardcode. Kosong = fallback ke default di useRequisitionSubmit.
@@ -404,17 +407,21 @@ useEffect(() => {
   handleBarcodeDetectedRef.current = handleBarcodeDetected;
 }, [handleBarcodeDetected]);
 
-// ── submit ────────────────────────────────────────────────────────────────
-  const handleSubmit = async (mode = 'complete') => {
+// Klik tombol Draft/Complete → hanya buka modal konfirmasi
+const requestSubmit = useCallback((mode) => {
+  setPendingMode(mode);
+  setConfirmOpen(true);
+}, []);
+
+  // Klik Yes → baru simpan beneran
+  const handleConfirmSubmit = async () => {
+    setConfirmOpen(false);
     const result = await submit(
       cart, requesterName, selectedWarehouse?.id,
-      editRequisitionId, description, dateRequired, mode,
-      { attachments: att.stagedFiles, departmentId: departmentId || null }
+      editRequisitionId, description, dateRequired, pendingMode,
+      { attachments: att.stagedFiles, departmentId }
     );
-    // submit() sekarang selalu mengembalikan object dengan flag `success`
-    // (bukan null saat gagal), jadi cek eksplisit di sini — sebelumnya
-    // `if (result)` akan selalu true dan modal sukses tetap tampil walau
-    // gagal, karena hasil errornya pun berupa object truthy.
+
     if (result?.success) {
       setSuccessData({ ...result, warehouseName: selectedWarehouse?.name });
       clearCart();
@@ -424,14 +431,11 @@ useEffect(() => {
       setIsEditMode(false);
       setEditRequisitionId(null);
       setDescription('');
-      // Departemen dipertahankan untuk dokumen baru berikutnya; hanya direset
-      // setelah mengedit dokumen lama (nilainya berasal dari dokumen itu).
-      if (editRequisitionId) setDepartmentId('');
+      setDepartmentId(null);
       setDateRequired(new Date().toISOString().split('T')[0]);
       navigate('/requisition', { replace: true, state: {} });
-      
     }
-    if (result.attachmentFailures?.length) {  // ← baru
+    if (result?.attachmentFailures?.length) {
       alert(
         `Dokumen tersimpan, tetapi ${result.attachmentFailures.length} lampiran gagal diunggah:\n` +
         result.attachmentFailures.map(f => `• ${f.name}: ${f.error}`).join('\n') +
@@ -498,7 +502,21 @@ useEffect(() => {
         isOpen={attachOpen} onClose={() => setAttachOpen(false)}
         att={att} canEdit={canSubmitRequisition} title="📎 Lampiran Requisition"
       />
-      
+      <RequisitionConfirmModal
+        isOpen={confirmOpen}
+        mode={pendingMode}
+        description={description}
+        onDescriptionChange={setDescription}
+        departments={departments}
+        departmentsLoading={departmentsLoading}
+        departmentId={departmentId}
+        onDepartmentChange={setDepartmentId}
+        attachCount={attachCount}
+        onOpenAttachment={() => setAttachOpen(true)}
+        isSubmitting={isSubmitting}
+        onConfirm={handleConfirmSubmit}
+        onCancel={() => setConfirmOpen(false)}
+      />
       {/* ── Top Bar ─────────────────────────────────────────────────────── */}
       <div className='header-content'>
        
@@ -822,8 +840,8 @@ useEffect(() => {
             summaryRight={cartSummaryRight}
             title={isEditMode ? '📝 Edit Permintaan' : '📝 Daftar Permintaan'}
             submitLabel={isEditMode ? '💾 SIMPAN PERUBAHAN' : '📤 KIRIM FPB'}
-            onSubmitDraft={canSubmitRequisition ? () => handleSubmit('draft') : undefined}
-            onSubmitComplete={canSubmitRequisition ? () => handleSubmit('complete') : undefined}
+            onSubmitDraft={canSubmitRequisition ? () => requestSubmit('draft') : undefined}
+            onSubmitComplete={canSubmitRequisition ? () => requestSubmit('complete') : undefined}
             isSubmitting={isSubmitting}
             description={description}
             onDescriptionChange={canSubmitRequisition ? setDescription : undefined}
@@ -851,8 +869,8 @@ useEffect(() => {
           summaryRight={cartSummaryRight}
           title={isEditMode ? '📝 Edit Permintaan' : '📝 Daftar Permintaan'}
           submitLabel={isEditMode ? '💾 SIMPAN PERUBAHAN' : '📤 KIRIM FPB'}
-          onSubmitDraft={canSubmitRequisition ? () => handleSubmit('draft') : undefined}
-          onSubmitComplete={canSubmitRequisition ? () => handleSubmit('complete') : undefined}
+          onSubmitDraft={canSubmitRequisition ? () => requestSubmit('draft') : undefined}
+          onSubmitComplete={canSubmitRequisition ? () => requestSubmit('complete') : undefined}
           isSubmitting={isSubmitting}
           description={description}
           onDescriptionChange={canSubmitRequisition ? setDescription : undefined}

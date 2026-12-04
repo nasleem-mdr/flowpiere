@@ -22,6 +22,7 @@ import {
 } from "@/utils/docStatus";
 import "@/App.css";
 import{ generateInternalUsePDF } from "@/features/material/internaluse/utils/generateInternalUsePDF"
+import InternalUsePreviewModal from "@/features/material/internaluse/components/InternalUsePreviewModal";
 
 const InternalUseList = () => {
     const todayStr = new Date().toISOString().split("T")[0];
@@ -39,6 +40,7 @@ const InternalUseList = () => {
     const [endDate, setEndDate]           = useState(todayStr);
     const [showAllOption, setShowAllOption] = useState('N');
     const [printingList, setPrintingList] = useState(false);
+    const [previewInternalUse, setPreviewInternalUse] = useState(null);   // dokumen yang sedang di-preview
 
     const pageSize                        = 10;
     const navigate                        = useNavigate();
@@ -73,7 +75,7 @@ const InternalUseList = () => {
 
     const fetchInternalUses = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
-        if (!loginUserId) return;
+        if (showAllOption !== 'Y' && !loginUserId) return;
 
         setLoading(true);
         try {
@@ -94,7 +96,7 @@ const InternalUseList = () => {
         } finally {
             setLoading(false);
         }
-    }, [offset, buildFilterClause]);
+    }, [offset, buildFilterClause, showAllOption]);
 
     const svgToPngDataUrl = (svgString, width, height) => {
         return new Promise((resolve, reject) => {
@@ -117,7 +119,7 @@ const InternalUseList = () => {
 
     const fetchApprovalAmts = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
-        if (!loginUserId) return;
+        if (showAllOption !== 'Y' && !loginUserId) return;
 
         setApprovalAmtAll(null);
         try {
@@ -135,7 +137,7 @@ const InternalUseList = () => {
             console.error("Gagal fetch total lines:", err.message);
             setApprovalAmtAll(0);
         }
-    }, [buildFilterClause]);
+    }, [buildFilterClause, showAllOption]);
 
     useEffect(() => {
         fetchInternalUses();
@@ -263,6 +265,15 @@ const InternalUseList = () => {
                     {isDownloading ? "⏳ ..." : "⬇️ Download"}
                 </button>
 
+                {/* Tombol Preview (modal) — bisa untuk semua status, termasuk Draft */}
+                <button
+                    onClick={() => setPreviewInternalUse(item)}
+                    style={{ ...styles.editBtn, backgroundColor: "#00897b", cursor: "pointer" }}
+                    title="Preview dokumen Internal Use"
+                >
+                    👁️ Preview
+                </button>
+
                 <WorkflowProgressButton
                     tableName="M_Inventory"
                     recordId={item._internaluseId}
@@ -274,6 +285,11 @@ const InternalUseList = () => {
         );
     };
     
+    const handleShowAllChange = (checked) => {
+        setShowAllOption(checked ? 'Y' : 'N');
+        setOffset(0);
+    };
+
     const handleStartDateChange = (val) => {
         setStartDate(val);
         setOffset(0);
@@ -422,7 +438,7 @@ const InternalUseList = () => {
                         <input
                             type="checkbox"
                             checked={showAllOption === 'Y'}
-                            onChange={(e) => setShowAllOption(e.target.checked ? 'Y' : 'N')}
+                            onChange={(e) => handleShowAllChange(e.target.checked)}
                             style={{ width: '16px', height: '16px', cursor: 'pointer' }}
                         />
                         Tampilkan Semua User
@@ -441,6 +457,14 @@ const InternalUseList = () => {
                 renderActions={actionRenderer}
                 summaryRow={{ columnKey: "TotalLines", value: approvalAmtFormatted, label: "Total Semua" }}
             />
+
+            {previewInternalUse && (
+                <InternalUsePreviewModal
+                    internalUse={previewInternalUse}
+                    orgInfo={orgInfo}
+                    onClose={() => setPreviewInternalUse(null)}
+                />
+            )}
         </div>
     );
 };

@@ -2,8 +2,8 @@
 // PDF Formulir Penerimaan Barang — format sama dengan generateRequisitionPDF:
 // logo kiri, judul tengah, logo TÜV kanan, kotak info, tabel bergaris penuh,
 // lalu 2 kotak tanda tangan berisi QR Code (nama + tanggal):
-//   • Diterima oleh  ← node (DocPrepare)
-//   • Diketahui oleh ← approver (node approval terakhir yang selesai)
+//   • Dibuat   ← pembuat dokumen (CreatedBy)
+//   • Direview ← node workflow "Approval Purchasing"
 // Tidak lagi memakai renderDocumentPDF (tetap dipakai dokumen lain).
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -27,12 +27,14 @@ const STATUS_MAP = {
 const FORM_CODE = ""; // contoh: "FORM : 002 - GUD - REV : A"
 const COPY_NOTES = []; // contoh: ["Original : Accounting", "Copy 1 : Procurement"]
 
-// Node workflow untuk kotak tanda tangan (nama persis seperti di iDempiere, tak peka huruf besar/kecil)
-const RECEIVER_NODES = ["(DocPrepare)"];
-// Kosong = otomatis: node approval TERAKHIR yang sudah selesai (di luar node sistem).
-// Isi bila ingin menunjuk node tertentu, mis. ["Persetujuan Kepala Gudang"].
-const APPROVER_NODES = [];
-const SYSTEM_NODES = ["(start)", "(docprepare)", "(docauto)", "(completedocument)", "(doccomplete)"];
+// Susunan kotak tanda tangan (berurutan dari kiri). Sumber orang:
+//   source: "creator" → pembuat dokumen (CreatedBy)
+//   nodes : [...]     → nama node workflow (persis seperti di iDempiere, tak peka huruf
+//                       besar/kecil); bila lebih dari satu, dipakai node terbaru yang selesai.
+const SIGN_BOXES = [
+  { label: "Dibuat", source: "creator" },
+  { label: "Direview", nodes: ["Approval Purchasing"] },
+];
 // WFState node yang BELUM selesai (OR = belum mulai, OS = berjalan, OP = ditangguhkan)
 const UNFINISHED_STATES = ["OR", "OS", "OP"];
 
@@ -57,7 +59,9 @@ const imageFormat = (dataUrl) => (/^data:image\/jpe?g/i.test(dataUrl) ? "JPEG" :
  * @param {string} documentNo
  * @param {object} orgInfo - dari useOrgInfo().orgInfo (logoUrl, name, ...)
  */
-export async function generateGoodsReceiptPDF(goodsReceiptId, documentNo, orgInfo) {
+// Membangun dokumen jsPDF (belum disimpan). Dipakai oleh generateGoodsReceiptPDF
+// (download) dan getGoodsReceiptPDFBlobUrl (preview), jadi tampilannya identik.
+async function buildGoodsReceiptPDF(goodsReceiptId, documentNo, orgInfo) {
   // ── Data ────────────────────────────────────────────────────────────
   const header = await idempiereApi(
     `/models/m_inout/${goodsReceiptId}` +
@@ -89,31 +93,26 @@ export async function generateGoodsReceiptPDF(goodsReceiptId, documentNo, orgInf
     const state = h.WFState?.id ?? h.WFState;
     return !UNFINISHED_STATES.includes(state);
   });
-  const nodeName = (h) => (h.AD_WF_Node_ID?.identifier || "").toLowerCase();
-  const toPerson = (h) => {
+  const latestByNode = (names = []) => {
+    const wanted = names.map((n) => n.toLowerCase());
+    const hits = finishedNodes.filter((h) =>
+      wanted.includes((h.AD_WF_Node_ID?.identifier || "").toLowerCase())
+    );
+    const h = hits[hits.length - 1];
     const name = h && (h.UpdatedBy?.identifier || h.AD_User_ID?.identifier);
     return name ? { name, date: h.Updated } : null;
   };
-  const latestByNode = (names = []) => {
-    const wanted = names.map((n) => n.toLowerCase());
-    const hits = finishedNodes.filter((h) => wanted.includes(nodeName(h)));
-    return toPerson(hits[hits.length - 1]);
-  };
-  const lastApproval = () => {
-    const hits = finishedNodes.filter((h) => !SYSTEM_NODES.includes(nodeName(h)));
-    return toPerson(hits[hits.length - 1]);
-  };
 
+  // Isi kotak tanda tangan. Orang yang node-nya belum selesai dibiarkan kosong.
   const creatorName = header.CreatedBy?.identifier;
-  const receiver =
-    latestByNode(RECEIVER_NODES) ||
-    (creatorName ? { name: creatorName, date: header.Created || header.MovementDate } : null);
-  const approver = APPROVER_NODES.length ? latestByNode(APPROVER_NODES) : lastApproval();
+  const resolvePerson = (b) =>
+    b.source === "creator"
+      ? creatorName
+        ? { name: creatorName, date: header.Created || header.MovementDate }
+        : null
+      : latestByNode(b.nodes);
 
-  const signBoxes = [
-    { label: "Diterima oleh", data: receiver, qr: null },
-    { label: "Diketahui oleh", data: approver, qr: null },
-  ];
+  const signBoxes = SIGN_BOXES.map((b) => ({ label: b.label, data: resolvePerson(b), qr: null }));
 
   // Satu QR per kotak: nama + tanggal approval (+ nomor dokumen)
   await Promise.all(
@@ -165,7 +164,8 @@ export async function generateGoodsReceiptPDF(goodsReceiptId, documentNo, orgInf
   doc.setFont("times", "bold").setFontSize(15);
   doc.text("FORMULIR PENERIMAAN BARANG", pageW / 2, 52, { align: "center" });
 
-  const tuvW = 78;
+  // Logo sertifikasi (TÜV + ISPS) rasio ±3:1 — lebar 104pt supaya tetap terbaca.
+  const tuvW = 104;
   doc.addImage(TUV_LOGO_DATA_URL, "PNG", pageW - MARGIN - tuvW, 22, tuvW, tuvW / TUV_LOGO_RATIO);
 
   // Penanda status bila belum final (supaya cetakan draft tidak tertukar)
@@ -321,5 +321,19 @@ export async function generateGoodsReceiptPDF(goodsReceiptId, documentNo, orgInf
     }
   }
 
-  doc.save(`Penerimaan-${docNo}.pdf`);
+  return { doc, fileName: `Penerimaan-${docNo}.pdf` };
+}
+
+// Download PDF Penerimaan Barang.
+export async function generateGoodsReceiptPDF(goodsReceiptId, documentNo, orgInfo) {
+  const { doc, fileName } = await buildGoodsReceiptPDF(goodsReceiptId, documentNo, orgInfo);
+  doc.save(fileName);
+}
+
+// Preview PDF Penerimaan Barang: mengembalikan { url, fileName } (blob URL).
+// Pemanggil WAJIB memanggil URL.revokeObjectURL(url) setelah selesai.
+export async function getGoodsReceiptPDFBlobUrl(goodsReceiptId, documentNo, orgInfo) {
+  const { doc, fileName } = await buildGoodsReceiptPDF(goodsReceiptId, documentNo, orgInfo);
+  const url = URL.createObjectURL(doc.output("blob"));
+  return { url, fileName };
 }
