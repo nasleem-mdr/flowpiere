@@ -12,6 +12,7 @@ import {
 
 import { renderListPDF } from "@/utils/pdf/renderListPDF";
 import { generateRequisitionPDF } from '@/features/requisition/utils/generateRequisitionPDF';
+import RequisitionPreviewModal from '@/features/requisition/components/RequisitionPreviewModal';
 import { idempiereApi } from "@/api/idempiereApi";
 import { useOrgInfo } from "@/shared/hooks/useOrgInfo";
 import "@/App.css";
@@ -50,6 +51,7 @@ const RequisitionList = () => {
     const [totalRecords, setTotalRecords]   = useState(0);
     const [totalLinesAll, setTotalLinesAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
+    const [previewRequisition, setPreviewRequisition] = useState(null);   // dokumen yang sedang di-preview
     const [startDate, setStartDate]         = useState(todayStr);
     const [endDate, setEndDate]             = useState(todayStr);
     const [printingList, setPrintingList]   = useState(false);
@@ -373,6 +375,16 @@ const RequisitionList = () => {
                     <span>{isDownloading ? "⏳" : "⬇️"}</span>
                     {!isMobile && <span>Download</span>}
                 </button>
+
+                {/* Tombol Preview (modal) — bisa untuk semua status, termasuk Draft */}
+                <button
+                    onClick={() => setPreviewRequisition(item)}
+                    style={{ ...btnStyle, backgroundColor: "#00897b", cursor: "pointer" }}
+                    title="Preview dokumen FPB"
+                >
+                    <span>👁️</span>
+                    {!isMobile && <span>Preview</span>}
+                </button>
     
                 {/* Tombol Workflow Progress */}
                 <WorkflowProgressButton
@@ -493,6 +505,14 @@ const RequisitionList = () => {
                     summaryRow={{ columnKey: "TotalLines", value: totalLinesFormatted, label: "Total Semua" }}
                 />
             </div>
+
+            {previewRequisition && (
+                <RequisitionPreviewModal
+                    requisition={previewRequisition}
+                    orgInfo={orgInfo}
+                    onClose={() => setPreviewRequisition(null)}
+                />
+            )}
         </div>
     );
 };

@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import { idempiereApi } from "@/api/idempiereApi";
 import { cleanIdentifier } from "@/utils/pdf/formatIdentifier";
 import { TUV_LOGO_DATA_URL, TUV_LOGO_RATIO } from "@/utils/pdf/tuvLogo";
+import { drawDraftWatermark, shouldWatermarkDraft } from "@/utils/pdf/drawDraftWatermark";
 
 const M_REQUISITION_AD_TABLE_ID = 702;
 
@@ -54,7 +55,18 @@ const SIGN_BOXES = [
 const UNFINISHED_STATES = ["OR", "OS", "OP"];
 
 const MARGIN = 36;
-const TABLE_BODY_H = 300; // tinggi area tabel (kotak tetap, seperti form kertas)
+// Tinggi MINIMUM kotak tabel (tampilan form kertas) bila itemnya sedikit.
+// Bila itemnya banyak, kotak tabel melebar sampai bawah halaman (halaman penuh),
+// lalu lanjut ke halaman berikutnya.
+const TABLE_BODY_H = 300;
+
+// Kotak tanda tangan + catatan distribusi
+const SIG_HEAD_H = 20;
+const SIG_BODY_H = 94;
+const SIG_GAP = 14;                       // jarak kotak tabel → kotak tanda tangan
+const NOTES_BLOCK_H = 12 + (COPY_NOTES.length - 1) * 9 + 6;   // catatan distribusi di bawah kotak
+const SIGN_BLOCK_H = SIG_HEAD_H + SIG_BODY_H + NOTES_BLOCK_H;
+const PAGE_FOOTER_H = 24;                 // ruang nomor halaman di dasar halaman
 
 const qtyFmt = new Intl.NumberFormat("en-US");
 // Zona waktu tampilan tetap (bukan zona waktu komputer pembuka), supaya hasil
@@ -87,7 +99,9 @@ const imageFormat = (dataUrl) => (/^data:image\/jpe?g/i.test(dataUrl) ? "JPEG" :
  * @param {string} documentNo
  * @param {object} orgInfo - dari useOrgInfo().orgInfo (logoUrl, name, ...)
  */
-export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo) {
+// Membangun dokumen jsPDF (belum disimpan). Dipakai oleh generateRequisitionPDF
+// (download) dan getRequisitionPDFBlobUrl (preview), jadi tampilannya identik.
+async function buildRequisitionPDF(requisitionId, documentNo, orgInfo) {
   // ── Data ────────────────────────────────────────────────────────────
   const header = await idempiereApi(
     `/models/m_requisition/${requisitionId}` +
@@ -197,7 +211,9 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
   doc.setFont("times", "bold").setFontSize(15);
   doc.text("FORMULIR PERMINTAAN BARANG/JASA", pageW / 2, 52, { align: "center" });
 
-  const tuvW = 78;
+  // Logo sertifikasi (TÜV + ISPS) lebih lebar dari logo lama (rasio ±3:1), lebar 104pt
+  // masih muat di sebelah kanan judul tanpa menabraknya.
+  const tuvW = 104;
   doc.addImage(TUV_LOGO_DATA_URL, "PNG", pageW - MARGIN - tuvW, 22, tuvW, tuvW / TUV_LOGO_RATIO);
 
   // Penanda status bila belum final (supaya cetakan draft tidak tertukar)
@@ -246,13 +262,14 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
 
   // ── 3. Tabel item (kolom penuh sampai bawah kotak) ──────────────────
   const tableTop = boxY + rowH * 4 + 10;
-  const tableBottom = tableTop + TABLE_BODY_H;
+  const tableBottom = tableTop + TABLE_BODY_H;   // dasar kotak tabel minimum
+  const fullBottom = pageH - MARGIN;             // dasar kotak tabel untuk halaman penuh
   const fixed = [24, 236, 64, 68];
   const widths = [...fixed, usableW - fixed.reduce((a, b) => a + b, 0)];
 
   autoTable(doc, {
     startY: tableTop,
-    margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: pageH - tableBottom },
+    margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: pageH - fullBottom },
     theme: "plain",
     head: [["No", "Nama Barang", "Jumlah", "Satuan", "Keterangan"]],
     body: lines.map((l, idx) => [
@@ -287,24 +304,45 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
     didParseCell: (data) => {
       if (data.section === "head") data.cell.styles.halign = "center";
     },
-    didDrawPage: (data) => {
-      const top = data.pageNumber === 1 ? tableTop : MARGIN;
-      const headH = data.table?.head?.[0]?.height ?? 22;
-      doc.setDrawColor(0, 0, 0).setLineWidth(0.8);
-      doc.rect(MARGIN, top, usableW, tableBottom - top);
-      let x = MARGIN;
-      widths.slice(0, -1).forEach((cw) => {
-        x += cw;
-        doc.line(x, top, x, tableBottom);
-      });
-      doc.line(MARGIN, top + headH, MARGIN + usableW, top + headH);
-    },
   });
 
+  // ── 3b. Kotak tabel per halaman ─────────────────────────────────────
+  // Digambar SETELAH tabel selesai supaya tinggi tiap halaman bisa menyesuaikan:
+  //  - halaman yang bukan terakhir  → kotak penuh sampai dasar halaman;
+  //  - halaman terakhir             → setinggi isi (minimal tinggi form kertas),
+  //    lalu kotak tanda tangan di bawahnya bila MUAT;
+  //  - bila tidak muat              → kotak penuh, dan tanda tangan pindah ke halaman baru.
+  const headH = doc.lastAutoTable?.head?.[0]?.height ?? 22;
+  const tableEndY = doc.lastAutoTable?.finalY ?? tableTop;
+  const tablePages = doc.internal.getNumberOfPages();
+  const lastBoxBottom = Math.max(tableBottom, tableEndY + 6);
+  const signFits = lastBoxBottom + SIG_GAP + SIGN_BLOCK_H <= pageH - PAGE_FOOTER_H;
+
+  for (let pg = 1; pg <= tablePages; pg++) {
+    doc.setPage(pg);
+    const top = pg === 1 ? tableTop : MARGIN;
+    const bottom = pg === tablePages && signFits ? lastBoxBottom : fullBottom;
+    doc.setDrawColor(0, 0, 0).setLineWidth(0.8);
+    doc.rect(MARGIN, top, usableW, bottom - top);
+    let x = MARGIN;
+    widths.slice(0, -1).forEach((cw) => {
+      x += cw;
+      doc.line(x, top, x, bottom);
+    });
+    doc.line(MARGIN, top + headH, MARGIN + usableW, top + headH);
+  }
+
   // ── 4. Kotak tanda tangan + QR (halaman terakhir) ───────────────────
-  const sigTop = tableBottom + 14;
-  const sigHeadH = 20;
-  const sigBodyH = 94;
+  let sigTop;
+  if (signFits) {
+    doc.setPage(tablePages);
+    sigTop = lastBoxBottom + SIG_GAP;
+  } else {
+    doc.addPage();
+    sigTop = MARGIN;
+  }
+  const sigHeadH = SIG_HEAD_H;
+  const sigBodyH = SIG_BODY_H;
   const colW = usableW / signBoxes.length;
 
   signBoxes.forEach((box, i) => {
@@ -364,5 +402,22 @@ export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo)
     }
   }
 
-  doc.save(`Requisition-${documentNo}.pdf`);
+  // ── 7. Watermark "DRAFT" bila dokumen belum complete ────────────────
+  if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
+
+  return { doc, fileName: `Requisition-${documentNo}.pdf` };
+}
+
+// Download PDF FPB.
+export async function generateRequisitionPDF(requisitionId, documentNo, orgInfo) {
+  const { doc, fileName } = await buildRequisitionPDF(requisitionId, documentNo, orgInfo);
+  doc.save(fileName);
+}
+
+// Preview PDF FPB: mengembalikan { url, fileName } (blob URL).
+// Pemanggil WAJIB memanggil URL.revokeObjectURL(url) setelah selesai.
+export async function getRequisitionPDFBlobUrl(requisitionId, documentNo, orgInfo) {
+  const { doc, fileName } = await buildRequisitionPDF(requisitionId, documentNo, orgInfo);
+  const url = URL.createObjectURL(doc.output("blob"));
+  return { url, fileName };
 }

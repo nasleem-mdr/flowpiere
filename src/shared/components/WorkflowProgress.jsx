@@ -281,7 +281,7 @@ export const WorkflowProgressModal = ({ open, onClose, tableName, tableId, recor
 };
 
 // ---------- tombol siap pakai di List mana pun ----------
-export const WorkflowProgressButton = ({ buttonStyle, label = "🔀 Progress", disabled, ...modalProps }) => {
+export const WorkflowProgressButton = ({ buttonStyle, label = "🔀 Workflow", disabled, ...modalProps }) => {
     const [open, setOpen] = useState(false);
     return (
         <>

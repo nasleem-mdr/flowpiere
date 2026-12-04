@@ -3,16 +3,34 @@
 // penuh sampai bawah, terbilang, syarat pembayaran, baris tanda tangan).
 // Tidak lagi memakai renderDocumentPDF (itu tetap dipakai dokumen lain, mis. Invoice).
 import jsPDF from "jspdf";
+import QRCode from "qrcode";
 import autoTable from "jspdf-autotable";
 import { idempiereApi } from "@/api/idempiereApi";
 import { cleanIdentifier } from "@/utils/pdf/formatIdentifier";
 import { amountInWords, AMOUNT_LABEL } from "@/utils";
+import { drawDraftWatermark, shouldWatermarkDraft } from "@/utils/pdf/drawDraftWatermark";
+import { TUV_LOGO_DATA_URL, TUV_LOGO_RATIO } from "@/utils/pdf/tuvLogo";
 
 const C_ORDER_AD_TABLE_ID = 259;
 
-// Label jabatan untuk pembuat PO (kolom tanda tangan pertama setelah supplier).
-// Kolom berikutnya memakai nama node workflow sebagai jabatan.
-const CREATOR_ROLE_LABEL = "Staff Purchasing";
+// Kolom tanda tangan (berurutan dari kiri). Tiap kolom berisi 1 orang + 1 QR Code
+// (nama + tanggal approval). Sumber orang:
+//   source: "creator" → pembuat dokumen
+//   nodes : [...]     → nama node workflow (persis seperti di iDempiere, tak peka huruf
+//                       besar/kecil); bila lebih dari satu, dipakai node terbaru yang selesai.
+// `role` = jabatan yang dicetak di bawah nama.
+const SIGN_COLUMNS = [
+  { label: "Dibuat,",    role: "Purchasing",     source: "creator" },
+  { label: "Diperiksa,", role: "Atasan",         nodes: ["Persetujuan Kadep"] },
+  { label: "Diketahui,", role: "Kadep Keuangan", nodes: ["Persetujuan Finance"] },
+  { label: "Diketahui,", role: "Kepala Divisi",  nodes: ["Persetujuan Kadiv"] },
+];
+// Kotak tanda tangan basah (wet sign) di kanan. Nama diambil dari Supervisor
+// pada Organization Info (AD_OrgInfo.Supervisor_ID) milik org dokumen.
+const WET_SIGN_LABEL = "Disetujui,";
+const WET_SIGN_ROLE = "Direktur";
+// WFState node yang BELUM selesai (OR = belum mulai, OS = berjalan, OP = ditangguhkan)
+const UNFINISHED_STATES = ["OR", "OS", "OP"];
 
 const STATUS_MAP = {
   DR: "Draft",
@@ -25,7 +43,6 @@ const STATUS_MAP = {
 
 const MARGIN = 36;
 const BLUE = [0, 0, 220];
-const HIDDEN_NODES = ["(start)", "(docauto)", "(completedocument)"];
 
 // Penanda otomatis dari usePurchaseOrderSubmit: baris berasal dari FPB dan user
 // tidak mengisi catatan baris. Penanda ini tetap dicetak di baris bawah nama
@@ -60,14 +77,16 @@ const getImageSize = (src) =>
 
 const imageFormat = (dataUrl) => (/^data:image\/jpe?g/i.test(dataUrl) ? "JPEG" : "PNG");
 
+// Membangun dokumen jsPDF (belum disimpan). Dipakai oleh generateOrderPDF (download)
+// dan getOrderPDFBlobUrl (preview), sehingga tampilannya selalu identik.
 // options: { lang: 'id' | 'en', currency: 'IDR' | 'USD' | ... } (keduanya opsional)
-export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {}) {
+async function buildOrderPDF(orderId, documentNo, orgInfo, options = {}) {
   const { lang = "id", currency } = options;
 
   // ── Data ────────────────────────────────────────────────────────────
   const header = await idempiereApi(
     `/models/c_order/${orderId}` +
-      `?$select=DocumentNo,DateOrdered,DatePromised,Description,DocStatus,AD_Org_ID,CreatedBy,C_BPartner_ID,M_Warehouse_ID,C_PaymentTerm_ID,GrandTotal,C_Currency_ID,C_Order_UU`
+      `?$select=DocumentNo,DateOrdered,DatePromised,Description,DocStatus,AD_Org_ID,CreatedBy,Created,C_BPartner_ID,M_Warehouse_ID,C_PaymentTerm_ID,GrandTotal,C_Currency_ID,C_Order_UU`
   );
 
   const linesRes = await idempiereApi(
@@ -81,15 +100,27 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
   const historyRes = await idempiereApi(
     `/models/ad_wf_eventaudit` +
       `?$filter=AD_Table_ID eq ${C_ORDER_AD_TABLE_ID} and Record_ID eq ${orderId}` +
-      `&$select=AD_WF_Node_ID,AD_User_ID,Updated` +
+      `&$select=AD_WF_Node_ID,AD_User_ID,UpdatedBy,Updated,WFState` +
       `&$orderby=Updated asc`
   );
-  const history = (historyRes.records || [])
-    .filter((h) => !HIDDEN_NODES.includes((h.AD_WF_Node_ID?.identifier || "").toLowerCase()))
-    .map((h) => ({
-      nodeName: h.AD_WF_Node_ID?.identifier || "-",
-      userName: h.AD_User_ID?.identifier || "-",
-    }));
+
+  // Siapa yang menyetujui sebuah node = UpdatedBy pada record event audit.
+  // AD_User_ID TIDAK dipakai: untuk node Responsible Role isinya kosong, dan untuk
+  // node Invoker berisi pembuat dokumen — bukan orang yang menekan Approve.
+  const finishedNodes = (historyRes.records || []).filter((h) => {
+    const state = h.WFState?.id ?? h.WFState;
+    return !UNFINISHED_STATES.includes(state);
+  });
+
+  const latestByNode = (names = []) => {
+    const wanted = names.map((n) => n.toLowerCase());
+    const hits = finishedNodes.filter((h) =>
+      wanted.includes((h.AD_WF_Node_ID?.identifier || "").toLowerCase())
+    );
+    const h = hits[hits.length - 1];
+    const name = h && (h.UpdatedBy?.identifier || h.AD_User_ID?.identifier);
+    return name ? { name, date: h.Updated } : null;
+  };
 
   const statusCode = header.DocStatus?.id ?? header.DocStatus;
 
@@ -104,17 +135,42 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
   });
   const sayLabel = lang === "en" ? `${currencyCode} Say` : AMOUNT_LABEL[lang] || AMOUNT_LABEL.id;
 
-  // Penandatangan: pembuat PO + approver dari histori workflow (tanpa duplikat)
-  const creator = header.CreatedBy?.identifier;
-  const signers = [];
-  if (creator) signers.push({ name: creator, role: CREATOR_ROLE_LABEL });
-  const seen = new Set();
-  history.forEach((h) => {
-    const key = `${h.userName}|${h.nodeName}`;
-    if (h.userName === "-" || h.userName === creator || seen.has(key)) return;
-    seen.add(key);
-    signers.push({ name: h.userName, role: h.nodeName });
-  });
+  // Isi kolom tanda tangan. Orang yang node-nya belum selesai dibiarkan kosong.
+  const docNo = header.DocumentNo || documentNo;
+  const creatorName = header.CreatedBy?.identifier;
+  const resolvePerson = (col) =>
+    col.source === "creator"
+      ? creatorName
+        ? { name: creatorName, date: header.Created || header.DateOrdered }
+        : null
+      : latestByNode(col.nodes);
+
+  const signColumns = SIGN_COLUMNS.map((col) => ({ ...col, data: resolvePerson(col), qr: null }));
+
+  // Satu QR per orang: nama + tanggal approval + peran + nomor dokumen
+  await Promise.all(
+    signColumns.map(async (c) => {
+      if (!c.data) return;
+      c.qr = await QRCode.toDataURL(
+        `Nama: ${c.data.name}\nTanggal: ${fmtDate(c.data.date)}\nPeran: ${c.role}\nDokumen: ${docNo}`,
+        { margin: 1, width: 200 }
+      );
+    })
+  );
+
+  // Wet sign: Supervisor pada Organization Info (AD_OrgInfo) milik org dokumen
+  let supervisorName = "";
+  const orgId = header.AD_Org_ID?.id ?? header.AD_Org_ID;
+  if (orgId && typeof orgId !== "object") {
+    try {
+      const oi = await idempiereApi(
+        `/models/ad_orginfo?$filter=AD_Org_ID eq ${orgId}&$select=Supervisor_ID`
+      );
+      supervisorName = oi?.records?.[0]?.Supervisor_ID?.identifier || "";
+    } catch (err) {
+      console.warn("[generateOrderPDF] Gagal ambil Supervisor org:", err.message);
+    }
+  }
 
   // ── Dokumen & ukuran ────────────────────────────────────────────────
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -155,6 +211,11 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
       });
     });
   }
+
+  // Logo sertifikasi (TÜV Rheinland + ISPS) — rata kanan, tepat di atas kotak "ORDER PEMBELIAN"
+  const tuvW = 100;
+  const tuvH = tuvW / TUV_LOGO_RATIO;
+  doc.addImage(TUV_LOGO_DATA_URL, "PNG", boxX + boxW - tuvW, 51 - tuvH, tuvW, tuvH);
 
   doc.rect(boxX, 56, boxW, 26);
   doc.rect(boxX, 82, boxW, 24);
@@ -223,13 +284,11 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
   });
 
   // ── 3. Ruang footer (dihitung dulu supaya tabel berhenti di atasnya) ─
-  const SIG_COLS = 4;
-  const sigRowH = 78;
-  const sigRows = Math.ceil((1 + signers.length) / SIG_COLS);
   const totalRowH = 16;
   const sayH = 40;
   const termsH = 18;
-  const footerH = totalRowH + 8 + sayH + 4 + termsH + 22 + sigRows * sigRowH + 28;
+  const sigBoxH = 90;
+  const footerH = totalRowH + 8 + sayH + 4 + termsH + 6 + sigBoxH + 28;
   const tableBottom = pageH - footerH;
 
   // ── 4. Tabel item: kolom bergaris penuh sampai tableBottom ───────────
@@ -324,29 +383,65 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
   doc.rect(MARGIN, y, usableW, termsH);
   doc.setFont("courier", "normal").setFontSize(8);
   doc.text(`Syarat Pembayaran :  ${header.C_PaymentTerm_ID?.identifier || "-"}`, MARGIN + 8, y + 12);
-  y += termsH + 12;
+  y += termsH + 6;
 
-  // ── 8. Disetujui + tanda tangan ──────────────────────────────────────
-  doc.text("Disetujui Supplier,", MARGIN, y);
-  const sigTop = y + 8;
-  const colStep = usableW / SIG_COLS;
-  const textW = colStep - 10;
+  // ── 8. Tanda tangan: Supplier | 4 kolom QR | kotak Wet Sign ──────────
+  const sigTop = y;
+  const wetW = 128;
+  const wetX = pageW - MARGIN - wetW;
+  const supplierW = 98;
+  const colsX0 = MARGIN + 108;
+  const colStep = (wetX - 8 - colsX0) / signColumns.length;
+  const textW = colStep - 4;
+  const qrSize = 45;
 
-  const slots = [{ vendor: true, name: header.C_BPartner_ID?.identifier || "-" }, ...signers];
-  slots.forEach((s, i) => {
-    const col = i % SIG_COLS;
-    const row = Math.floor(i / SIG_COLS);
-    const x = MARGIN + col * colStep;
-    const ny = sigTop + row * sigRowH + 58;
-
-    doc.setFont("courier", "normal").setFontSize(8);
-    if (s.vendor) {
-      doc.text(doc.splitTextToSize(s.name, textW), x, ny);
-    } else {
-      doc.text(doc.splitTextToSize(`( ${s.name} )`, textW), x, ny);
-      doc.text(doc.splitTextToSize(s.role, textW), x, ny + 10);
+  // Pas-kan 1 baris teks ke lebar tertentu: font diperkecil (min 5.5pt), sisanya dipotong.
+  const fitText = (text, maxW, startSize) => {
+    let fs = startSize;
+    doc.setFontSize(fs);
+    while (fs > 5.5 && doc.getTextWidth(text) > maxW) {
+      fs -= 0.5;
+      doc.setFontSize(fs);
     }
+    return doc.splitTextToSize(text, maxW)[0] || "";
+  };
+
+  // Supplier (kiri)
+  doc.setFont("courier", "normal").setFontSize(8);
+  doc.text("Disetujui Supplier,", MARGIN, sigTop + 10);
+  const vendorLines = doc.splitTextToSize(header.C_BPartner_ID?.identifier || "-", supplierW).slice(0, 2);
+  doc.text(vendorLines, MARGIN, sigTop + 79);
+
+  // Kolom Dibuat / Diperiksa / Diketahui / Diketahui
+  signColumns.forEach((c, i) => {
+    const x = colsX0 + i * colStep;
+    doc.setFont("helvetica", "normal").setFontSize(7.5);
+    doc.text(c.label, x, sigTop + 10);
+
+    if (c.data && c.qr) {
+      doc.addImage(c.qr, "PNG", x, sigTop + 16, qrSize, qrSize);
+      doc.setFont("helvetica", "normal");
+      doc.text(fitText(c.data.name, textW, 7), x, sigTop + 72);
+    }
+    doc.setFont("helvetica", "normal");
+    doc.text(fitText(c.role, textW, 7), x, sigTop + 82);
   });
+
+  // Kotak Wet Sign (kanan) — Direktur / Supervisor Organization Info
+  doc.setDrawColor(0, 0, 0).setLineWidth(0.8);
+  doc.rect(wetX, sigTop, wetW, sigBoxH);
+  const wetCx = wetX + wetW / 2;
+  doc.setFont("helvetica", "normal").setFontSize(7.5);
+  doc.text(WET_SIGN_LABEL, wetCx, sigTop + 11, { align: "center" });
+  if (supervisorName) {
+    doc.setFont("helvetica", "normal");
+    const wetName = fitText(supervisorName, wetW - 12, 7);
+    doc.text(wetName, wetCx, sigTop + 70, { align: "center" });
+    const nw = doc.getTextWidth(wetName);
+    doc.setLineWidth(0.5).line(wetCx - nw / 2, sigTop + 72.5, wetCx + nw / 2, sigTop + 72.5).setLineWidth(0.8);
+  }
+  doc.setFont("helvetica", "normal").setFontSize(7);
+  doc.text(WET_SIGN_ROLE, wetCx, sigTop + 82, { align: "center" });
 
   // ── 9. Nomor halaman (bila lebih dari satu) ──────────────────────────
   const pageCount = doc.internal.getNumberOfPages();
@@ -358,5 +453,22 @@ export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {
     }
   }
 
-  doc.save(`PO-${header.DocumentNo || documentNo}.pdf`);
+  // ── 10. Watermark "DRAFT" bila dokumen belum complete ────────────────
+  if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
+
+  return { doc, fileName: `PO-${header.DocumentNo || documentNo}.pdf` };
+}
+
+// Download PDF PO.
+export async function generateOrderPDF(orderId, documentNo, orgInfo, options = {}) {
+  const { doc, fileName } = await buildOrderPDF(orderId, documentNo, orgInfo, options);
+  doc.save(fileName);
+}
+
+// Preview PDF PO: mengembalikan { url, fileName } (blob URL).
+// Pemanggil WAJIB memanggil URL.revokeObjectURL(url) setelah selesai.
+export async function getOrderPDFBlobUrl(orderId, documentNo, orgInfo, options = {}) {
+  const { doc, fileName } = await buildOrderPDF(orderId, documentNo, orgInfo, options);
+  const url = URL.createObjectURL(doc.output("blob"));
+  return { url, fileName };
 }

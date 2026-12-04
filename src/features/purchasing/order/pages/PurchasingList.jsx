@@ -9,6 +9,7 @@ import { useOrgInfo } from "@/shared/hooks/useOrgInfo";
 import { idempiereApi } from "@/api/idempiereApi";
 import { renderListPDF } from "@/utils/pdf/renderListPDF";
 import { generateOrderPDF } from "@/features/purchasing/order/utils/generateOrderPDF";
+import OrderPreviewModal from "@/features/purchasing/order/components/OrderPreviewModal";
 import { usePurchaseOrderExcel } from "@/features/purchasing/order/hooks/usePurchaseOrderExcel";
 import {
     STATUS_FILTERS, 
@@ -52,6 +53,7 @@ const PurchasingList = () => {
     const [totalRecords, setTotalRecords] = useState(0);
     const [totalAmountAll, setTotalAmountAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
+    const [previewOrder, setPreviewOrder]   = useState(null);   // PO yang sedang di-preview
     const [startDate, setStartDate]       = useState(todayStr);
     const [endDate, setEndDate]           = useState(todayStr);
     const pageSize                        = 10;
@@ -252,9 +254,10 @@ const PurchasingList = () => {
                     }}
                     title={isEditDisabled ? `Status ${getStatusLabel(item._status)} tidak dapat diubah` : editTitle}
                 >
-                    {item._status === "NA" ? "🔁 Revisi" : "✏️ Edit"}
+                    <span>{item._status === "NA" ? "🔁" : "✏️"}</span>
+                    <span className="btn-label">{item._status === "NA" ? "Revisi" : "Edit"}</span>
                 </button>
-
+                {/*
                 <button
                     onClick={() => !isDownloadDisabled ? handleDownload(item) : null}
                     disabled={isDownloadDisabled}
@@ -270,7 +273,19 @@ const PurchasingList = () => {
                             : "Download Dokumen"
                     }
                 >
-                    {isDownloading ? "⏳ ..." : "⬇️ Download"}
+                    <span>{isDownloading ? "⏳" : "⬇️"}</span>
+                    <span className="btn-label">Download</span>
+                </button>
+                */}
+
+                {/* Preview PO (modal) — bisa untuk semua status, termasuk Draft */}
+                <button
+                    onClick={() => setPreviewOrder(item)}
+                    style={{ ...btnStyle, backgroundColor: "#00897b", cursor: "pointer" }}
+                    title="Preview dokumen PO"
+                >
+                    <span>👁️</span>
+                    <span className="btn-label">Preview</span>
                 </button>
                 <WorkflowProgressButton
                     tableName="C_Order"
@@ -426,15 +441,17 @@ const PurchasingList = () => {
                         <DocActionButton
                             tableName="C_Order"
                             items={[...selected.values()]}
-                            label={`⛔ Close / Void (${selected.size})`}
+                            label={isMobile ? `⛔ (${selected.size})` : `⛔ Close / Void (${selected.size})`}
                             onDone={handleDocActionDone}
                             style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
                         />
                         <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
-                            {printingList ? '⏳ ...' : '🖨️ Print'}
+                            <span>{printingList ? '⏳' : '🖨️'}</span>
+                            <span className="btn-label">Print</span>
                         </button>
                         <button onClick={handleExportExcel} disabled={exporting} style={headerBtn}>
-                            {exporting ? '⏳ ...' : '📊 Excel'}
+                            <span>{exporting ? '⏳' : '📊'}</span>
+                            <span className="btn-label">Excel</span>
                         </button>
                         <button onClick={() => navigate("/purchasing")} style={headerBtn}>
                             + New
@@ -493,6 +510,14 @@ const PurchasingList = () => {
                     summaryRow={{ columnKey: "GrandTotal", value: totalAmountFormatted, label: "Total Semua" }}
                 />
             </div>
+
+            {previewOrder && (
+                <OrderPreviewModal
+                    order={previewOrder}
+                    orgInfo={orgInfo}
+                    onClose={() => setPreviewOrder(null)}
+                />
+            )}
         </div>
     );
 };
