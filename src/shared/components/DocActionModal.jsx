@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DOC_ACTION_CONFIG, STATUS_LABEL } from "@/shared/docAction/docActionConfig";
 import { pool, previewItem, runItem } from "@/shared/docAction/docActionService";
+import { idempiereApi } from "@/api/idempiereApi";
 
 const STATE_VIEW = {
   checking: ["⏳", "Memeriksa…", "#555"],
@@ -12,6 +13,31 @@ const STATE_VIEW = {
   error: ["❌", "Gagal", "#c62828"],
 };
 
+const DESC_MAX = 255;      // panjang kolom Description di header dokumen
+const DESC_SEP = " | ";    // pemisah, sama dengan addDescription() bawaan iDempiere
+const NOTE_MAX = 200;      // batas input user (sisanya cadangan utk Description lama)
+
+// Menambahkan teks ke Description header dokumen (TIDAK menimpa).
+// Description dibaca ulang saat ini juga, jadi tambahan dari iDempiere sendiri
+// (mis. teks "Voided") ikut terbawa. Model REST = nama tabel huruf kecil
+// (C_Order -> c_order, M_Requisition -> m_requisition).
+async function appendHeaderDescription(tableName, id, text) {
+  const model = tableName.toLowerCase();
+  const cur = await idempiereApi(`/models/${model}/${id}?$select=Description`);
+  const old = String(cur?.Description ?? "").trim();
+  const sep = old ? DESC_SEP : "";
+  const room = DESC_MAX - old.length - sep.length;
+  if (room <= 0) return { ok: false, message: "Description dokumen sudah penuh (255 karakter), catatan tidak ditambahkan." };
+
+  await idempiereApi(`/models/${model}/${id}`, {
+    method: "PUT",
+    body: JSON.stringify({ Description: old + sep + text.slice(0, room) }),
+  });
+  return text.length > room
+    ? { ok: true, message: "Catatan dipotong karena Description dokumen terbatas 255 karakter." }
+    : { ok: true };
+}
+
 export default function DocActionModal({ tableName, items, onClose, onDone }) {
   const cfg = DOC_ACTION_CONFIG[tableName];
   const available = useMemo(
@@ -21,6 +47,7 @@ export default function DocActionModal({ tableName, items, onClose, onDone }) {
   const [action, setAction] = useState(available[0]?.code);
   const [results, setResults] = useState({});
   const [phase, setPhase] = useState("checking"); // checking | ready | running | done
+  const [description, setDescription] = useState("");
   const changed = useRef(false);
 
   // Periksa semua dokumen setiap kali aksi dipilih
@@ -46,8 +73,23 @@ export default function DocActionModal({ tableName, items, onClose, onDone }) {
     setPhase("running");
     await pool(targets, 1, async (it) => { // berurutan agar posting/urutan dokumen aman
       setResults((p) => ({ ...p, [it.id]: { state: "running" } }));
-      const r = await runItem(tableName, it, action);
-      if (r.state === "success") changed.current = true;
+      let r = await runItem(tableName, it, action);
+      if (r.state === "success") {
+        changed.current = true;
+        // Catatan ditambahkan SETELAH aksi berhasil; gagalnya catatan tidak
+        // membatalkan aksi (hanya muncul sebagai peringatan di baris dokumen).
+        const note = description.trim();
+        if (note) {
+          let warn = null;
+          try {
+            const d = await appendHeaderDescription(tableName, it.id, `[${act?.label}] ${note}`);
+            if (d.message) warn = d.message;
+          } catch (e) {
+            warn = `Aksi berhasil, tetapi Description gagal diperbarui: ${e.message}`;
+          }
+          if (warn) r = { ...r, message: [r.message, warn].filter(Boolean).join(" ") };
+        }
+      }
       setResults((p) => ({ ...p, [it.id]: r }));
     });
     setPhase("done");
@@ -68,6 +110,19 @@ export default function DocActionModal({ tableName, items, onClose, onDone }) {
               {a.label}
             </button>
           ))}
+        </div>
+
+        <div>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={NOTE_MAX}
+            rows={2}
+            disabled={phase === "running" || phase === "done"}
+            placeholder="Description / alasan (opsional) — ditambahkan ke Description dokumen, tidak menimpa"
+            style={S.textarea}
+          />
+          <div style={S.mute}>{description.length}/{NOTE_MAX} · diterapkan ke semua dokumen yang berhasil diproses</div>
         </div>
 
         <div style={S.list}>
@@ -117,6 +172,7 @@ const S = {
   choice: { padding: "6px 14px", borderRadius: 6, border: "1px solid #ccc", background: "#fff", cursor: "pointer", fontWeight: 600, fontSize: 13 },
   choiceOn: { background: "#37474f", color: "#fff", borderColor: "#37474f" },
   choiceDanger: { background: "#c62828", color: "#fff", borderColor: "#c62828" },
+  textarea: { width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 6, border: "1px solid #ccc", fontSize: 13, fontFamily: "inherit", resize: "vertical" },
   list: { overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 },
   row: { border: "1px solid #e0e0e0", borderRadius: 6, padding: "8px 10px", fontSize: 13 },
   mute: { color: "#777", fontSize: 12 },

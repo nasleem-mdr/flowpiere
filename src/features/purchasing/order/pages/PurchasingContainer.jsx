@@ -411,16 +411,19 @@ useEffect(() => {
         // ── Ambil semua line PO ini ──────────────────────────────────────
         const linesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${orderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description,M_RequisitionLine_ID`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
         if (lines.length === 0) {
           throw new Error('PO ini tidak memiliki baris item — tidak bisa diedit dari sini.');
         }
 
-        // ── Cari FPB (M_RequisitionLine) yang masih ter-link ke line² ini ─
-        // supaya kalau nanti disubmit ulang, link-nya tidak hilang begitu
-        // saja (lihat usePurchaseOrderSubmit.jsx mode edit).
+        // ── Link ke FPB: utama dari C_OrderLine.M_RequisitionLine_ID (ikut
+        // ter-select di atas). Lookup lewat field NATIVE
+        // M_RequisitionLine.C_OrderLine_ID di bawah hanya fallback utk data
+        // LEGACY (PO lama yang di-import sebelum custom field dipakai).
+        // Supaya kalau disubmit ulang, link-nya tidak hilang begitu saja
+        // (lihat usePurchaseOrderSubmit.jsx mode edit).
         const lineIds = lines.map(l => l.id ?? l.C_OrderLine_ID);
         const filterStr = lineIds.map(id => `C_OrderLine_ID eq ${id}`).join(' or ');
         const linkedRes = await idempiereApi(
@@ -451,7 +454,10 @@ useEffect(() => {
           const baseUomId   = product?.C_UOM_ID ? (fkId(product.C_UOM_ID) ?? product.C_UOM_ID?.id) : uomId;
           const qtyEntered  = parseFloat(line.QtyEntered ?? line.QtyOrdered ?? 0);
           const qtyOrdered  = parseFloat(line.QtyOrdered ?? qtyEntered);
-          const reqLineId   = reqLineByOrderLine.get(String(lineId)) || null;
+          const reqLineId   = fkId(line.M_RequisitionLine_ID)
+            ?? line.M_RequisitionLine_ID?.id
+            ?? reqLineByOrderLine.get(String(lineId))   // fallback LEGACY
+            ?? null;
           // "Ref. FPB Line #N" hanya dipakai otomatis saat submit kalau user
           // tidak mengisi catatan (usePurchaseOrderSubmit), jadi bukan
           // catatan user — dibuang di sini supaya kolom catatan tetap kosong.

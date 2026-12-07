@@ -1,16 +1,37 @@
 // src/utils/pdf/drawDraftWatermark.js
-// Watermark "DRAFT" diagonal di tengah SETIAP halaman PDF untuk dokumen yang
-// belum complete. Dipanggil di akhir pembuatan PDF (setelah semua halaman ada).
+// Watermark diagonal di tengah SETIAP halaman PDF, teksnya mengikuti status dokumen.
+// Dipanggil di akhir pembuatan PDF (setelah semua halaman ada).
+// CO (Completed) tidak diberi watermark.
 
-// Status yang dianggap "belum complete": Drafted, In Progress, Not Approved
-// (ditolak), Invalid, dan status kosong/tak dikenal ("??").
-// CO (Completed) tidak diberi watermark. CL/VO/RE (Closed/Voided/Reversed)
-// juga tidak, karena dokumennya pernah complete — keterangannya sudah ada di
-// teks "Status: ..." pada PDF.
-const UNCOMPLETED_STATUSES = ["DR", "IP", "NA", "IN", "??"];
+// Status "belum complete" → watermark "DRAFT"
+const UNCOMPLETED_STATUSES = ["DR", "IP", "IN", "AP", "??"];
 
-export const shouldWatermarkDraft = (statusCode) =>
-  !statusCode || UNCOMPLETED_STATUSES.includes(statusCode);
+// Status dengan watermark sendiri
+const STATUS_WATERMARKS = {
+  VO: "VOID",
+  NA: "REJECTED",
+  CL: "CLOSE",
+  RE: "RESERVE",
+};
+
+/**
+ * Teks watermark untuk sebuah status, atau null bila tidak perlu watermark.
+ * Status kosong dianggap belum complete → "DRAFT".
+ */
+export const getWatermarkText = (statusCode) => {
+  if (!statusCode || UNCOMPLETED_STATUSES.includes(statusCode)) return "DRAFT";
+  return STATUS_WATERMARKS[statusCode] || null;
+};
+
+/**
+ * Gambar watermark sesuai status dokumen (tidak melakukan apa-apa bila tidak perlu).
+ * @param {import("jspdf").jsPDF} doc
+ * @param {string} statusCode - kode DocStatus (DR, IP, AP, CO, ...)
+ */
+export function drawStatusWatermark(doc, statusCode) {
+  const text = getWatermarkText(statusCode);
+  if (text) drawDraftWatermark(doc, text);
+}
 
 /**
  * @param {import("jspdf").jsPDF} doc
@@ -19,10 +40,16 @@ export const shouldWatermarkDraft = (statusCode) =>
 export function drawDraftWatermark(doc, text = "DRAFT") {
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const fontSize = Math.min(pageW, pageH) * 0.2; // ±120pt di A4
+  let fontSize = Math.min(pageW, pageH) * 0.2; // ±120pt di A4
   const angle = 45;
   const rad = (angle * Math.PI) / 180;
   const hasGState = typeof doc.GState === "function";
+
+  // Teks panjang (mis. "REJECTED") diperkecil supaya tidak keluar halaman.
+  doc.setFont("helvetica", "bold").setFontSize(fontSize);
+  const maxW = (Math.min(pageW, pageH) * 0.85) / Math.cos(rad);
+  const rawW = doc.getTextWidth(text);
+  if (rawW > maxW) fontSize *= maxW / rawW;
 
   const total = doc.internal.getNumberOfPages();
   for (let p = 1; p <= total; p++) {

@@ -39,9 +39,29 @@ const uniformBtn = (width, height = 30) => ({
     whiteSpace: "nowrap",
     lineHeight: 1,
 });
-
+const PrintIcon = () => (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="6" y="2" width="12" height="6" rx="1" fill="#fff" stroke="#2f2f9e" strokeWidth="1.5" />
+      <rect x="2" y="8" width="20" height="9" rx="2" fill="#2f2f9e" />
+      <rect x="6" y="14" width="12" height="8" rx="1" fill="#fff" stroke="#2f2f9e" strokeWidth="1.5" />
+    </svg>
+  );
+  
+  const NewDocIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#2f2f9e" />
+      <path d="M14 2v5h5" fill="#8a8ad8" />
+      <path d="M12 11v6M9 14h6" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+  
 const RequisitionList = () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    // Tanggal lokal (bukan toISOString yang UTC, supaya tidak mundur sehari
+    // pada dini hari WIB). "Dari Tanggal" default = tanggal 1 bulan berjalan.
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const firstOfMonthStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`;
     const { orgInfo } = useOrgInfo();
     const [requisitions, setRequisitions]   = useState([]);
     const [loading, setLoading]             = useState(false);
@@ -52,7 +72,7 @@ const RequisitionList = () => {
     const [totalLinesAll, setTotalLinesAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
     const [previewRequisition, setPreviewRequisition] = useState(null);   // dokumen yang sedang di-preview
-    const [startDate, setStartDate]         = useState(todayStr);
+    const [startDate, setStartDate]         = useState(firstOfMonthStr);
     const [endDate, setEndDate]             = useState(todayStr);
     const [printingList, setPrintingList]   = useState(false);
     const [showAllOption, setShowAllOption] = useState('N');
@@ -426,9 +446,21 @@ const RequisitionList = () => {
         setStatusFilter(val);
         setOffset(0);
     };
-    const headerBtn = isMobile
-    ? { ...styles.newBtn, ...uniformBtn("auto", 32), minWidth: 44, padding: "0 10px" }
-    : { ...styles.newBtn, ...uniformBtn(HEADER_BTN_W, 32) };
+    const mobileIconBtn = {
+        background: "transparent",
+        border: "none",
+        boxShadow: "none",
+        padding: 2,
+        minWidth: 28,
+        height: 30,
+        fontSize: 20,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+    };
+    
+    const headerBtn = { ...styles.newBtn, ...uniformBtn(HEADER_BTN_W, 32) }; // desktop
 
     return (
         <div style={styles.cardContainer}>
@@ -439,22 +471,46 @@ const RequisitionList = () => {
                 activeFilter={statusFilter}
                 onFilterChange={handleFilterChange}
                 extraAction={
-                    <div style={{ ...styles.headerActions, alignItems: "center" }}>
-                        <DocActionButton
-                            tableName="M_Requisition"
-                            items={[...selected.values()]}
-                            label={isMobile ? `⛔ (${selected.size})` : `⛔ Close / Void (${selected.size})`}
-                            onDone={handleDocActionDone}
-                            style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
-                        />
-                        <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
-                            <span>{printingList ? "⏳" : "🖨️"}</span>
-                            {!isMobile && <span>Print</span>}
-                        </button>
-                        <button onClick={() => navigate("/requisition")} style={headerBtn}>
-                            + New
-                        </button>
-                    </div>
+                    isMobile ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                            <DocActionButton
+                                bare
+                                tableName="M_Requisition"
+                                items={[...selected.values()]}
+                                badge={selected.size}
+                                onDone={handleDocActionDone}
+                                style={mobileIconBtn}
+                            />
+                            <button
+                                onClick={handlePrintList}
+                                disabled={printingList}
+                                style={{ ...mobileIconBtn, opacity: printingList ? 0.5 : 1 }}
+                                aria-label="Print"
+                            >
+                                {printingList ? "⏳" : <PrintIcon />}
+                            </button>
+                            <button onClick={() => navigate("/requisition")} style={mobileIconBtn} aria-label="Dokumen baru">
+                                <NewDocIcon />
+                            </button>
+                        </div>
+                    ) : (
+                        <div style={{ ...styles.headerActions, alignItems: "center" }}>
+                            <DocActionButton
+                                tableName="M_Requisition"
+                                items={[...selected.values()]}
+                                label={`⛔ Close / Void (${selected.size})`}
+                                onDone={handleDocActionDone}
+                                style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
+                            />
+                            <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
+                                <span>{printingList ? "⏳" : "🖨️"}</span>
+                                <span>Print</span>
+                            </button>
+                            <button onClick={() => navigate("/requisition")} style={headerBtn}>
+                                + New
+                            </button>
+                        </div>
+                    )
                 }
             />
 

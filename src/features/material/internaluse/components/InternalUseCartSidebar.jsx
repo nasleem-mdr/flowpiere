@@ -13,7 +13,7 @@ const InternalUseCartSidebar = ({
   onSubmitDraft, onSubmitComplete, 
    isSubmitting = false,
   emptyLabel = 'Belum ada produk dipilih.',
-  width = '380px',
+  width = '500px',
 }) => {
   return (
     <div style={{

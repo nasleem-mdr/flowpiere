@@ -8,7 +8,8 @@ import autoTable from "jspdf-autotable";
 import { idempiereApi } from "@/api/idempiereApi";
 import { cleanIdentifier } from "@/utils/pdf/formatIdentifier";
 import { amountInWords, AMOUNT_LABEL } from "@/utils";
-import { drawDraftWatermark, shouldWatermarkDraft } from "@/utils/pdf/drawDraftWatermark";
+//import { drawDraftWatermark, shouldWatermarkDraft } from "@/utils/pdf/drawDraftWatermark";
+import { drawStatusWatermark } from "@/utils/pdf/drawDraftWatermark";
 import { TUV_LOGO_DATA_URL, TUV_LOGO_RATIO } from "@/utils/pdf/tuvLogo";
 
 const C_ORDER_AD_TABLE_ID = 259;
@@ -454,8 +455,8 @@ async function buildOrderPDF(orderId, documentNo, orgInfo, options = {}) {
   }
 
   // ── 10. Watermark "DRAFT" bila dokumen belum complete ────────────────
-  if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
-
+  //if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
+  drawStatusWatermark(doc, statusCode);
   return { doc, fileName: `PO-${header.DocumentNo || documentNo}.pdf` };
 }
 

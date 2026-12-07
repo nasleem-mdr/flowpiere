@@ -12,15 +12,24 @@ import {
 } from 'recharts';
 import { useRequisitionsForPO } from '@/features/requisition/hooks/useRequisitionsForPO';
 import VendorPickerModal from './VendorPickerModal';
+import SubstituteProductModal from './SubstituteProductModal';
 import { COLOR, RADIUS } from '@/utils/styleTokens';
 import { formatCurrency } from '@/utils/currency';
 
 
 /** ─────────────────────────────────────────────────────────────────────────────
 * RequisitionToPOImportModal.jsx
-* Alur 2 langkah: (1) daftar FPB Completed, (2) pilih satu → tiap baris
-* dilengkapi suggestion vendor & harga, user bisa edit vendor/harga sebelum
-* import ke cart PO (qty TIDAK diedit di modal ini).
+* Alur 2 langkah: (1) daftar FPB Completed yang MASIH PUNYA SISA qty, (2) pilih
+* satu → tiap baris dilengkapi suggestion vendor & harga, user bisa edit
+* vendor/harga sebelum import ke cart PO (qty TIDAK diedit di modal ini —
+* ubah di cart kalau mau import parsial).
+*
+* ── SISA QTY & SUBSTITUSI ──────────────────────────────────────────────────
+* Qty yang tampil & diimport = SISA (Qty FPB − yang sudah di-PO-kan lewat
+* C_OrderLine.M_RequisitionLine_ID), bukan qty penuh FPB. Tiap baris punya
+* tombol "Ganti produk" (produk kosong/habis) → pilih dari kategori produk
+* utama yang sama; bisa dikembalikan ke produk asli. Logika di
+* useRequisitionsForPO.jsx.
 *
 * ── UOM ENTERED vs BASE ────────────────────────────────────────────────────
 * Qty = qty entered (UOM dari FPB) → jadi QtyEntered di C_OrderLine.
@@ -38,18 +47,21 @@ import { formatCurrency } from '@/utils/currency';
 const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
   const {
     requisitions, loadingList, fetchApprovedRequisitions,
-    loadingLines, fetchRequisitionLines,
+    loadingLines, lineError, fetchRequisitionLines,
+    searchSubstituteProducts, substituteLine,
   } = useRequisitionsForPO();
 
   const [search, setSearch]                 = useState('');
   const [activeRequisition, setActiveRequisition] = useState(null);
   const [editableLines, setEditableLines]   = useState([]);
   const [manualVendorLineIdx, setManualVendorLineIdx] = useState(null);
+  const [substituteLineIdx, setSubstituteLineIdx] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
       setActiveRequisition(null);
       setEditableLines([]);
+      setSubstituteLineIdx(null);
       fetchApprovedRequisitions({});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,6 +108,21 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
     setManualVendorLineIdx(null);
   };
 
+  const handleSubstitutePicked = async (product) => {
+    const line = editableLines[substituteLineIdx];
+    if (!line) return { ok: false, error: 'Baris tidak ditemukan.' };
+    const res = await substituteLine(line, product);
+    if (res.ok) updateLine(substituteLineIdx, res.line);
+    return res;
+  };
+
+  const handleRevertSubstitute = (idx) => {
+    const orig = editableLines[idx]?.originalLine;
+    if (!orig) return;
+    // Kembali ke snapshot baris asli FPB (vendor/harga ikut kembali ke suggestion awal).
+    setEditableLines(prev => prev.map((l, i) => i === idx ? orig : l));
+  };
+
   const handleImport = () => {
     const cartItems = editableLines.map(l => {
       const qEntered = enteredQty(l);
@@ -108,7 +135,7 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
         BaseUOMName:  l.BaseUOMName,    // ← BARU: untuk teks preview di cart
         Qty:          qEntered,         // qty entered → jadi QtyEntered di C_OrderLine
         BaseQty:      l.Qty,            // qty base FPB → jadi QtyOrdered di C_OrderLine, apa adanya
-        UnitsPerBaseUom: qEntered > 0 ? (l.Qty / qEntered) : 1, // ← BARU: rasio untuk preview live
+        UnitsPerBaseUom: l.UnitsPerBaseUom ?? (qEntered > 0 ? (l.Qty / qEntered) : 1), // rasio untuk preview live
         Price:        l.Price,
         C_BPartner_ID: l.C_BPartner_ID,
         VendorName:    l.VendorName,
@@ -139,6 +166,14 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
         isOpen={manualVendorLineIdx !== null}
         onClose={() => setManualVendorLineIdx(null)}
         onSelect={handleManualVendorPicked}
+      />
+
+      <SubstituteProductModal
+        isOpen={substituteLineIdx !== null}
+        line={substituteLineIdx !== null ? editableLines[substituteLineIdx] : null}
+        onClose={() => setSubstituteLineIdx(null)}
+        searchProducts={searchSubstituteProducts}
+        onSelect={handleSubstitutePicked}
       />
 
       <div style={{
@@ -234,8 +269,15 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
 
                 {loadingLines ? (
                   <div style={{ textAlign: 'center', padding: '32px 0', color: COLOR.textLt }}>⏳ Memuat lines & vendor...</div>
+                ) : lineError ? (
+                  <div style={{
+                    fontSize: '12px', color: COLOR.danger, background: COLOR.dangerLt,
+                    borderRadius: RADIUS.sm, padding: '10px 12px',
+                  }}>⚠ {lineError}</div>
                 ) : editableLines.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '32px 0', color: COLOR.textLt }}>FPB ini tidak memiliki line.</div>
+                  <div style={{ textAlign: 'center', padding: '32px 0', color: COLOR.textLt }}>
+                    Semua line FPB ini sudah di-PO-kan (tidak ada sisa qty).
+                  </div>
                 ) : (
                   <>
                     <div style={{ fontSize: '12px', fontWeight: 600, color: COLOR.textMd, marginBottom: '8px' }}>
@@ -271,9 +313,42 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
                         border: `1px solid ${COLOR.border}`, borderRadius: RADIUS.md,
                         padding: '10px 12px', marginBottom: '8px',
                       }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
                           <span style={{ fontSize: '13px', fontWeight: 600, color: COLOR.textDk }}>{l.ProductName}</span>
-                          <span style={{ fontSize: '12px', color: COLOR.textLt }}>{enteredQty(l)} {l.UomName}</span>
+                          <span style={{ fontSize: '12px', color: COLOR.textLt, flexShrink: 0 }}>{enteredQty(l)} {l.UomName}</span>
+                        </div>
+
+                        {l.OrderedQtyEntered > 0 && (
+                          <div style={{ fontSize: '11px', color: COLOR.primary, fontWeight: 600, marginBottom: '4px' }}>
+                            Diminta {l.RequestedQtyEntered} · sudah di-PO {l.OrderedQtyEntered} · sisa {l.QtyEntered} {l.UomName}
+                          </div>
+                        )}
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                          {l.isSubstituted && (
+                            <span style={{
+                              fontSize: '11px', fontWeight: 600, color: COLOR.vendor, background: COLOR.vendorBg,
+                              borderRadius: '20px', padding: '2px 8px',
+                            }}>
+                              🔄 Pengganti dari {l.OriginalProductName}
+                            </span>
+                          )}
+                          <button
+                            onClick={() => setSubstituteLineIdx(idx)}
+                            style={{
+                              background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                              fontSize: '11px', fontWeight: 600, color: COLOR.primary,
+                            }}
+                          >{l.isSubstituted ? 'Ganti lagi' : '🔄 Ganti produk'}</button>
+                          {l.isSubstituted && (
+                            <button
+                              onClick={() => handleRevertSubstitute(idx)}
+                              style={{
+                                background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+                                fontSize: '11px', fontWeight: 600, color: COLOR.textLt,
+                              }}
+                            >Kembalikan produk asli</button>
+                          )}
                         </div>
 
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>

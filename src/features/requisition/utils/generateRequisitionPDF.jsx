@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 import { idempiereApi } from "@/api/idempiereApi";
 import { cleanIdentifier } from "@/utils/pdf/formatIdentifier";
 import { TUV_LOGO_DATA_URL, TUV_LOGO_RATIO } from "@/utils/pdf/tuvLogo";
-import { drawDraftWatermark, shouldWatermarkDraft } from "@/utils/pdf/drawDraftWatermark";
+import { drawStatusWatermark } from "@/utils/pdf/drawDraftWatermark";
 
 const M_REQUISITION_AD_TABLE_ID = 702;
 
@@ -403,7 +403,8 @@ async function buildRequisitionPDF(requisitionId, documentNo, orgInfo) {
   }
 
   // ── 7. Watermark "DRAFT" bila dokumen belum complete ────────────────
-  if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
+  //if (shouldWatermarkDraft(statusCode)) drawDraftWatermark(doc);
+  drawStatusWatermark(doc, statusCode);
 
   return { doc, fileName: `Requisition-${documentNo}.pdf` };
 }

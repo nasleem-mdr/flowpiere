@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import '@/css/Components.css';
 import '@/css/Header.css';
 import { COLOR, RADIUS } from '@/utils/styleTokens';
-import { HomeIcon, SearchIcon2, SearchIcon } from '@/shared/components/icon';
+import { HomeIcon, SearchIcon } from '@/shared/components/icon';
 
 // filters: [{ value: 'ALL', label: 'Semua' }, { value: 'DR', label: 'Draft' }, ...]
 // activeFilter / onFilterChange: controlled dari parent. Kalau `filters` tidak
@@ -35,74 +35,82 @@ export default function PageHeader({
     setSearchOpen(false);
     if (searchValue) handleSearchChange('');
   };
-
+  const SearchSvg = ({ size = 24, color = "#1e1b8f" }) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      style={{ display: "block", flexShrink: 0 }}
+    >
+      <circle cx="10.5" cy="10.5" r="6.5" stroke={color} strokeWidth="2.4" />
+      <circle cx="10.5" cy="10.5" r="4" fill="#fde68a" opacity="0.55" />
+      <path d="M15.5 15.5L21 21" stroke={color} strokeWidth="2.8" strokeLinecap="round" />
+    </svg>
+  );
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div className="page-header-container">
-        <div className="page-header-left">
-          <button
-            onClick={() => navigate('/dashboard')}
-            style={{
-              background: 'rgba(255,255,255,0.15)', border: 'none', color: 'rgb(99 102 241)',
-              borderRadius: RADIUS.sm, padding: '6px 10px', cursor: 'pointer',
-              fontSize: '13px', fontWeight: 600, WebkitTapHighlightColor: 'transparent',
-              flexShrink: 0,
-            }}
-          ><HomeIcon size={24} className='home-color'/>
-          </button>
-
-          {/* Judul disembunyikan saat search terbuka di layar sempit, supaya
-              input pencarian punya ruang penuh (mirip pola search Shopee). */}
-          {!searchOpen && <h2 className="page-header-title">{title}</h2>}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: searchOpen ? 1 : 'initial', minWidth: 0 }}>
-          {searchOpen ? (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: '6px', flex: 1,
-              background: COLOR?.bg || '#f3f4f6', border: `1.5px solid ${COLOR?.border || '#e5e7eb'}`,
-              borderRadius: RADIUS?.md || '8px', padding: '4px 6px 4px 12px', minWidth: 0,
-            }}>
-              <span style={{ color: COLOR?.textLt || '#9ca3af', flexShrink: 0, display: 'flex' }}><SearchIcon size={16} /></span>
-              <input
-                ref={inputRef}
-                type="text"
-                value={searchValue}
-                placeholder={`Cari ${title}...`}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') closeSearch(); }}
-                className="page-header-search"
-                style={{
-                  flex: 1, minWidth: 0, border: 'none', background: 'transparent',
-                  padding: '6px 0', fontSize: '14px', outline: 'none', color: COLOR?.textDk || '#111827',
-                }}
-              />
+      <div className={`page-header-container${searchOpen ? ' search-open' : ''}`}>
+            <div className="page-header-left">
               <button
-                onClick={closeSearch}
-                title="Tutup pencarian"
+                onClick={() => navigate('/dashboard')}
                 style={{
-                  background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0,
-                  color: COLOR?.textLt || '#9ca3af', fontSize: '16px', padding: '2px 4px',
-                  display: 'flex', alignItems: 'center',
+                  background: 'rgba(255,255,255,0.15)', border: 'none', color: 'rgb(99 102 241)',
+                  borderRadius: RADIUS.sm, padding: '6px 10px', cursor: 'pointer',
+                  fontSize: '13px', fontWeight: 600, WebkitTapHighlightColor: 'transparent',
+                  flexShrink: 0,
                 }}
-              >✕</button>
+              ><HomeIcon size={24} className='home-color'/>
+              </button>
+
+              {/* Judul disembunyikan saat search terbuka di layar sempit, supaya
+                  input pencarian punya ruang penuh (mirip pola search Shopee). */}
+              {!searchOpen && <h2 className="page-header-title">{title}</h2>}
             </div>
-          ) : (
-            <>
-              {extraAction}
-              <button
-                onClick={() => setSearchOpen(true)}
-                title="Cari"
-                style={{
-                  background: COLOR?.bg || '#f3f4f6', border: `1.5px solid ${COLOR?.border || '#e5e7eb'}`,
-                  color: COLOR?.textMd || '#4b5563', borderRadius: RADIUS?.md || '8px',
-                  width: '36px', height: '36px', cursor: 'pointer', flexShrink: 0,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  WebkitTapHighlightColor: 'transparent',
-                }}
-              ><SearchIcon2 /></button>
-            </>
-          )}
+
+            <div className="page-header-right">
+              {searchOpen ? (
+                <div className="page-header-search-box">
+                  <span style={{ color: COLOR?.textLt || '#9ca3af', flexShrink: 0, display: 'flex' }}>
+                    <SearchIcon size={16} />
+                  </span>
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={searchValue}
+                    placeholder={`Cari ${title}...`}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Escape') closeSearch(); }}
+                    className="page-header-search"
+                    style={{
+                      flex: 1, minWidth: 0, width: '100%', border: 'none', background: 'transparent',
+                      padding: '6px 0', fontSize: '14px', outline: 'none', color: COLOR?.textDk || '#111827',
+                    }}
+                  />
+                  <button
+                    onClick={closeSearch}
+                    title="Tutup pencarian"
+                    style={{
+                      background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0,
+                      color: COLOR?.textLt || '#9ca3af', fontSize: '16px', padding: '2px 4px',
+                      display: 'flex', alignItems: 'center',
+                    }}
+                  >✕</button>
+                </div>
+              ) : (
+                <>
+                  {extraAction}
+                  <button
+                    onClick={() => setSearchOpen(true)}
+                    title="Cari"
+                    aria-label="Cari"
+                    className="page-header-search-btn"
+                  ><SearchSvg /></button>
+                </>
+              )}
+            </div>
         </div>
       </div>
 

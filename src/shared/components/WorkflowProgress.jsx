@@ -1,6 +1,6 @@
 import React, { useState, useRef, useLayoutEffect, useMemo } from "react";
 import { useWorkflowProgress } from "@/shared/hooks/useWorkflowProgress";
-
+import "@/css/DocActionButton.css";
 const COLORS = {
     done:    { bg: "#808000", fg: "#000" },
     current: { bg: "#f57c00", fg: "#fff" },
@@ -281,17 +281,25 @@ export const WorkflowProgressModal = ({ open, onClose, tableName, tableId, recor
 };
 
 // ---------- tombol siap pakai di List mana pun ----------
-export const WorkflowProgressButton = ({ buttonStyle, label = "🔀 Workflow", disabled, ...modalProps }) => {
+export const WorkflowProgressButton = ({ 
+    buttonStyle, 
+    icon = "🔀",
+    label = "Workflow", 
+    disabled, ...modalProps }) => {
     const [open, setOpen] = useState(false);
+    const text = label.startsWith(icon) ? label.slice(icon.length).trim() : label;
     return (
         <>
             <button
                 onClick={() => setOpen(true)}
+                className="doc-action-btn"
                 disabled={disabled}
+                aria-label={text}
                 style={{ ...s.btn, ...buttonStyle }}
                 title="Lihat progress approval workflow"
             >
-                {label}
+                <span className="doc-action-icon" aria-hidden="true">{icon}</span>
+                {text && <span className="doc-action-label">{text}</span>}
             </button>
             <WorkflowProgressModal open={open} onClose={() => setOpen(false)} {...modalProps} />
         </>

@@ -251,3 +251,68 @@
   width: 16px;
   height: 16px;
 }
+.page-header-container { flex-wrap: nowrap; }
+.page-header-left { min-width: 0; flex: 1 1 auto; }
+.page-header-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.page-header-search-btn {
+  background: #f3f4f6;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767px) {
+  .page-header-title { font-size: 18px; }
+  .page-header-right { gap: 2px; }
+
+  .page-header-search-btn {
+    background: transparent;
+    border: none;
+    width: 30px;
+    height: 30px;
+    color: #1e1b8f;   /* biru tua seperti contoh */
+  }
+  .page-header-search-btn svg { width: 24px; height: 24px; }
+}
+
+.page-header-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  background: #f3f4f6;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 4px 6px 4px 12px;
+}
+
+/* Saat search terbuka: sisi kiri hanya selebar tombol Home, sisanya untuk input */
+.page-header-container.search-open .page-header-left {
+  flex: 0 0 auto;
+}
+.page-header-container.search-open .page-header-right {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 8px;
+}

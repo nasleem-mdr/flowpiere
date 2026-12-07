@@ -1,0 +1,17 @@
+.doc-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  
+  @media (max-width: 768px) {
+    .doc-action-label { display: none; }
+  
+    .doc-action-btn {
+      min-width: 40px;      /* target sentuh tetap nyaman */
+      min-height: 36px;
+      padding: 6px 10px;
+    }
+  }

@@ -15,20 +15,25 @@
 *     butuh vendor lain, batalkan edit & buat PO baru).
 *   - Header di-UPDATE (bukan create baru), lines lama dihapus lalu diganti
 *     lines baru (pola sama dengan useRequisitionSubmit mode edit).
-*   - FPB (M_RequisitionLine) yang tadinya ter-link ke line lama TAPI tidak
-*     lagi ada di cart baru → otomatis di-UNMARK (C_OrderLine_ID di-null-kan)
-*     supaya baris FPB itu bisa muncul lagi utk di-import ke PO lain.
+*   - Line lama yang tidak lagi ada di cart baru dihapus (atau dinonaktifkan +
+*     link FPB-nya di-null-kan) → sisa qty FPB-nya otomatis kembali muncul utk
+*     di-import ke PO lain, karena sisa dihitung dari link di C_OrderLine.
 *
 * submitMode ('draft' | 'complete', default 'complete') — SAMA pola dengan
 * useRequisitionSubmit.jsx:
 *   - 'complete' -> doc-action 'CO' dipanggil setelah data tersimpan.
 *   - 'draft'    -> TIDAK ada doc-action yang dipanggil sama sekali -> tetap Drafted.
 *
-* MATCHING M_RequisitionLine ↔ C_OrderLine — FIELD NATIVE (iDempiere 13+):
-* Link-nya SATU ARAH SAJA: M_RequisitionLine.C_OrderLine_ID → C_OrderLine.
-* PENTING: baris FPB HANYA ditandai "sudah di-PO-kan" kalau submitMode ===
-* 'complete' — supaya FPB tidak dianggap selesai di-follow-up selama PO-nya
-* sendiri masih draft (berlaku juga saat insert ulang lines di mode edit).
+* LINK M_RequisitionLine ↔ C_OrderLine — CUSTOM FIELD C_OrderLine.M_RequisitionLine_ID:
+* Link ditulis di SISI PO (C_OrderLine), bukan lagi di M_RequisitionLine.C_OrderLine_ID
+* (field native itu hanya bisa menunjuk 1 baris PO → import parsial, mis. FPB 4
+* di-PO 2, salah dianggap lunas). Sisa qty FPB dihitung dari Σ qty baris PO yang
+* ter-link (lihat useRequisitionsForPO.jsx), dan hanya PO berstatus CO/CL/IP/WP
+* yang menghabiskan sisa — jadi PO Draft tidak "mengunci" FPB, dan PO yang di-void
+* otomatis mengembalikan sisanya. Link ditulis SEKALI saat baris PO dibuat/diupdate
+* (draft maupun complete), tanpa PUT tambahan ke M_RequisitionLine.
+* Field native M_RequisitionLine.C_OrderLine_ID TIDAK ditulis lagi; hanya dibersihkan
+* (unmark) untuk data LEGACY di mode edit.
 *
 * ── UOM ENTERED vs BASE — 2 SUMBER, TERGANTUNG ASAL ITEM ──────────────────
 * A) Item dari IMPORT FPB (item.sourceRequisitionLineId ada): QtyOrdered
@@ -110,20 +115,8 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { fetchUomOptions, toBaseQty } = useUomConversion();
 
-  const markRequisitionLineOrdered = useCallback(async (requisitionLineId, orderLineId) => {
-    try {
-      await idempiereApi(`/models/m_requisitionline/${requisitionLineId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ C_OrderLine_ID: { id: orderLineId } }),
-      });
-      return true;
-    } catch (err) {
-      console.error(`[usePurchaseOrderSubmit] gagal update M_RequisitionLine.C_OrderLine_ID #${requisitionLineId}:`, err);
-      return false;
-    }
-  }, []);
-
-  // Unmark FPB line — dipakai saat edit membuang line yang tadinya dari FPB.
+  // Unmark field NATIVE M_RequisitionLine.C_OrderLine_ID — HANYA utk data LEGACY
+  // (import sebelum custom field dipakai), saat edit membuang/mengganti line-nya.
   const unmarkRequisitionLineOrdered = useCallback(async (requisitionLineId) => {
     try {
       await idempiereApi(`/models/m_requisitionline/${requisitionLineId}`, {
@@ -188,24 +181,16 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
       PriceEntered: priceEntered,
       PriceActual:  priceActual,
       ...(lineDescription ? { Description: lineDescription } : {}),
+      // Link ke baris FPB asal (patokan sisa qty FPB). Tidak ada utk item manual.
+      ...(item.sourceRequisitionLineId
+        ? { M_RequisitionLine_ID: { id: parseInt(item.sourceRequisitionLineId) } }
+        : {}),
     };
   }, [resolveQtyOrdered]);
 
-  // Link 1 C_OrderLine (baru ATAU hasil update) ke FPB asalnya — HANYA
-  // kalau submitMode === 'complete' (supaya FPB tidak dianggap selesai
-  // selama PO masih draft). Dipakai baik oleh insertOrderLine maupun
-  // updateOrderLine. Mengembalikan { ok, name } utk pelaporan matchFailures.
-  const linkFpbIfNeeded = useCallback(async (item, orderLineId, submitMode) => {
-    if (item.sourceRequisitionLineId && submitMode === 'complete') {
-      const ok = await markRequisitionLineOrdered(item.sourceRequisitionLineId, orderLineId);
-      return { ok, name: item.Name };
-    }
-    return { ok: true, name: item.Name };
-  }, [markRequisitionLineOrdered]);
-
   // Insert 1 C_OrderLine BARU utk 1 item cart — dipakai di mode normal
   // (loop per vendor) dan mode edit (utk produk yang belum ada di PO ini).
-  const insertOrderLine = useCallback(async (orderId, orgId, item, submitMode) => {
+  const insertOrderLine = useCallback(async (orderId, orgId, item) => {
     const payload = await buildLinePayload(item);
     const lineRes = await idempiereApi('/models/c_orderline', {
       method: 'POST',
@@ -216,23 +201,26 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         ...payload,
       }),
     });
-    const orderLineId = lineRes.id ?? lineRes.C_OrderLine_ID;
-    return linkFpbIfNeeded(item, orderLineId, submitMode);
-  }, [buildLinePayload, linkFpbIfNeeded]);
+    return lineRes.id ?? lineRes.C_OrderLine_ID;
+  }, [buildLinePayload]);
 
   // Update 1 C_OrderLine YANG SUDAH ADA (dipakai HANYA di mode edit, utk
   // produk yang sama persis dengan baris lama — jadi line-nya tidak pernah
   // di-delete sama sekali, menghindari error dependent-record mis. MRP
   // untuk baris yang sebenarnya tidak perlu diubah struktural-nya).
-  const updateOrderLine = useCallback(async (lineId, item, submitMode) => {
+  const updateOrderLine = useCallback(async (lineId, item) => {
     const payload = await buildLinePayload(item);
-    // Saat UPDATE, Description yang dikosongkan user harus ikut terhapus di server.
+    // Saat UPDATE, Description yang dikosongkan user & link FPB yang dilepas
+    // harus ikut terhapus di server.
     await idempiereApi(`/models/c_orderline/${lineId}`, {
       method: 'PUT',
-      body: JSON.stringify({ ...payload, Description: payload.Description ?? null }),
+      body: JSON.stringify({
+        ...payload,
+        Description:          payload.Description ?? null,
+        M_RequisitionLine_ID: payload.M_RequisitionLine_ID ?? null,
+      }),
     });
-    return linkFpbIfNeeded(item, lineId, submitMode);
-  }, [buildLinePayload, linkFpbIfNeeded]);
+  }, [buildLinePayload]);
 
   // Jalankan doc-action (atau tidak) sesuai submitMode, kembalikan {docNo, status}.
   const finalizeOrder = useCallback(async (orderId, submitMode, vendorName) => {
@@ -383,7 +371,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         // ── Ambil lines lama (dengan detail lengkap, utk matching & compare) ─
         const oldLinesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${editOrderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description,M_RequisitionLine_ID`
         );
         const oldLines = Array.isArray(oldLinesRes.records) ? oldLinesRes.records : [];
 
@@ -402,9 +390,11 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           oldLineDataById.set(String(lineId), l);
         });
 
-        // FPB yang ter-link ke MASING-MASING baris lama (per-line, bukan
-        // cuma daftar) — dipakai supaya unmark hanya terjadi utk baris yang
-        // BENAR-BENAR dibuang dari cart baru, bukan baris yang dipertahankan.
+        // LEGACY: FPB yang masih ter-link lewat field NATIVE
+        // (M_RequisitionLine.C_OrderLine_ID) ke tiap baris lama. Link baru ada
+        // di C_OrderLine.M_RequisitionLine_ID (ikut ter-select di oldLines);
+        // lookup ini hanya utk membersihkan data lama supaya FPB-nya tidak
+        // terkunci selamanya setelah baris PO-nya diganti/dibuang.
         let reqLineByOrderLine = new Map();
         if (oldLines.length > 0) {
           const oldLineIds = oldLines.map(l => l.id ?? l.C_OrderLine_ID);
@@ -443,10 +433,9 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           if (existingLineId != null && !matchedOldLineIds.has(existingLineId)) {
             matchedOldLineIds.add(existingLineId);
 
-            // Kalau baris ini sebelumnya ter-link ke FPB LAIN (bukan yang
-            // sekarang dibawa item cart ini), unmark dulu FPB lama sebelum
-            // update — supaya tidak ada 2 FPB nunjuk ke 1 baris yang sama.
-            // Dicek TERLEPAS dari apakah qty/harga berubah atau tidak.
+            // LEGACY: kalau baris ini masih ter-link (field native) ke FPB LAIN
+            // (bukan yang dibawa item cart ini), lepas dulu link native-nya.
+            // Link custom yang baru otomatis ditimpa lewat PUT di bawah.
             const oldReqLineId = reqLineByOrderLine.get(String(existingLineId));
             if (oldReqLineId && String(oldReqLineId) !== String(item.sourceRequisitionLineId || '')) {
               const ok = await unmarkRequisitionLineOrdered(oldReqLineId);
@@ -467,27 +456,22 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
 
             const oldDescription = String(oldData?.Description ?? '').trim();
             const newDescription = buildLineDescription(item);
+            const oldLinkId = fkId(oldData?.M_RequisitionLine_ID) ?? oldData?.M_RequisitionLine_ID?.id ?? null;
 
             const isUnchanged =
               oldDescription === newDescription &&
+              String(oldLinkId ?? '') === String(item.sourceRequisitionLineId ?? '') &&
               Math.abs(oldQtyEntered - newQtyEntered) < 0.0001 &&
               Number(oldUomId) === Number(newUomId) &&
               Math.abs(oldPriceEntered - newPriceEntered) < 1; // toleransi kecil pembulatan rupiah
 
-            if (isUnchanged) {
-              // Tidak ada PUT ke C_OrderLine sama sekali. Tetap pastikan
-              // link FPB benar kalau submitMode 'complete' (mis. PO
-              // sebelumnya draft & FPB belum sempat di-mark) — ini hanya
-              // sentuh M_RequisitionLine, tidak sentuh C_OrderLine.
-              const { ok, name } = await linkFpbIfNeeded(item, existingLineId, submitMode);
-              if (!ok) matchFailures.push(name);
-            } else {
-              const { ok, name } = await updateOrderLine(existingLineId, item, submitMode);
-              if (!ok) matchFailures.push(name);
+            // Link FPB sudah ikut dibandingkan di isUnchanged, jadi baris yang
+            // benar-benar tidak berubah tetap tidak disentuh sama sekali.
+            if (!isUnchanged) {
+              await updateOrderLine(existingLineId, item);
             }
           } else {
-            const { ok, name } = await insertOrderLine(editOrderId, orgId, item, submitMode);
-            if (!ok) matchFailures.push(name);
+            await insertOrderLine(editOrderId, orgId, item);
           }
         }
 
@@ -514,6 +498,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
                   IsActive:    false,
                   QtyEntered:  0,
                   QtyOrdered:  0,
+                  M_RequisitionLine_ID: null,   // lepas link supaya sisa FPB tidak ikut terhitung
                   Description: 'Dihapus dari edit (baris dipertahankan sistem krn ada data terkait, mis. MRP, yg mencegah delete)',
                 }),
               });
@@ -607,8 +592,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           if (!orderId) throw new Error(`Gagal membuat header PO untuk vendor "${vendorName}".`);
 
           for (const item of items) {
-            const { ok, name } = await insertOrderLine(orderId, orgId, item, submitMode);
-            if (!ok) matchFailures.push(name);
+            await insertOrderLine(orderId, orgId, item);
           }
 
           // Lampiran diunggah SEBELUM doc-action 'CO' di finalizeOrder.
@@ -671,7 +655,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
     } finally {
       setIsSubmitting(false);
     }
-  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, linkFpbIfNeeded, finalizeOrder, unmarkRequisitionLineOrdered, fetchVendorPaymentTermId]);
+  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, finalizeOrder, unmarkRequisitionLineOrdered, fetchVendorPaymentTermId]);
   triggerPurchasingRefresh();
   return { submit, isSubmitting };
 }
