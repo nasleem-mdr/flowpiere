@@ -27,3 +27,4 @@ export * from './User';
 export * from './UserTake';
 export * from './Vendor';
 export * from './Warehouse';
+export * from './ActionIcon';

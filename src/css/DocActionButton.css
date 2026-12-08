@@ -1,17 +1,33 @@
 .doc-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    white-space: nowrap;
-  }
-  
-  @media (max-width: 768px) {
+  position: relative;      /* <- tambahan: jadi patokan badge */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.doc-action-badge { display: none; }
+
+@media (max-width: 768px) {
     .doc-action-label { display: none; }
-  
+
     .doc-action-btn {
-      min-width: 40px;      /* target sentuh tetap nyaman */
-      min-height: 36px;
-      padding: 6px 10px;
+        min-width: 40px;
+        min-height: 36px;
+        padding: 6px 10px;
     }
-  }
+    .doc-action-badge {
+        display: block;
+        position: absolute;
+        top: -2px;
+        right: -4px;
+        min-width: 14px;
+        font-size: 11px;
+        line-height: 14px;
+        text-align: center;
+        color: #fff;
+        background: #c62828;
+        border-radius: 7px;
+        padding: 0 3px;
+    }
+}

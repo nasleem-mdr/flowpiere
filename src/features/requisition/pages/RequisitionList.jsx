@@ -5,7 +5,10 @@ import {
     DataTable, 
     WorkflowProgressButton, 
 } from "@/shared/components";
-
+import {
+    PrintIcon, NewDocIcon, SpinnerIcon, VoidIcon,
+    EditIcon, RevisiIcon, PreviewIcon,
+} from "@/shared/components/icon";
 import {
     STATUS_FILTERS, 
 } from "@/utils/docStatus";
@@ -39,22 +42,7 @@ const uniformBtn = (width, height = 30) => ({
     whiteSpace: "nowrap",
     lineHeight: 1,
 });
-const PrintIcon = () => (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="6" rx="1" fill="#fff" stroke="#2f2f9e" strokeWidth="1.5" />
-      <rect x="2" y="8" width="20" height="9" rx="2" fill="#2f2f9e" />
-      <rect x="6" y="14" width="12" height="8" rx="1" fill="#fff" stroke="#2f2f9e" strokeWidth="1.5" />
-    </svg>
-  );
-  
-  const NewDocIcon = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#2f2f9e" />
-      <path d="M14 2v5h5" fill="#8a8ad8" />
-      <path d="M12 11v6M9 14h6" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-  
+
 const RequisitionList = () => {
     // Tanggal lokal (bukan toISOString yang UTC, supaya tidak mundur sehari
     // pada dini hari WIB). "Dari Tanggal" default = tanggal 1 bulan berjalan.
@@ -350,7 +338,11 @@ const RequisitionList = () => {
         };
     
         return (
-            <div style={{ ...styles.actionContainer, alignItems: "center" }}>
+            <div style={{ 
+                ...styles.actionContainer, 
+                alignItems: "center",
+                ...(isMobile && styles.actionContainerMobile),
+                }}>
                 <input
                     type="checkbox"
                     checked={selected.has(item._requisitionId)}
@@ -372,37 +364,18 @@ const RequisitionList = () => {
                     }}
                     title={isEditDisabled ? `Status ${getStatusLabel(item._status)} tidak dapat diubah` : editTitle}
                 >
-                    <span>{item._status === "NA" ? "🔁" : "✏️"}</span>
+                    <span>{item._status === "NA" ? <RevisiIcon /> : <EditIcon />}</span>
                     {!isMobile && <span>{item._status === "NA" ? "Revisi" : "Edit"}</span>}
                 </button>
-    
-                {/* Tombol Download PDF */}
-                <button
-                    onClick={() => !isDownloadDisabled ? handleDownload(item) : null}
-                    disabled={isDownloadDisabled}
-                    style={{
-                        ...btnStyle,
-                        backgroundColor: isDownloadDisabled ? "#ccc" : "#546e7a",
-                        cursor:          isDownloadDisabled ? "not-allowed" : "pointer",
-                        opacity:         isDownloadDisabled ? 0.6 : 1,
-                    }}
-                    title={
-                        item._status !== "CO"
-                            ? "Download hanya tersedia untuk dokumen dengan status Completed"
-                            : "Download Dokumen"
-                    }
-                >
-                    <span>{isDownloading ? "⏳" : "⬇️"}</span>
-                    {!isMobile && <span>Download</span>}
-                </button>
-
+                                   
                 {/* Tombol Preview (modal) — bisa untuk semua status, termasuk Draft */}
                 <button
                     onClick={() => setPreviewRequisition(item)}
                     style={{ ...btnStyle, backgroundColor: "#00897b", cursor: "pointer" }}
-                    title="Preview dokumen FPB"
+                    title="Preview dokumen PO"
+                    aria-label="Preview"
                 >
-                    <span>👁️</span>
+                    <PreviewIcon />
                     {!isMobile && <span>Preview</span>}
                 </button>
     
@@ -487,7 +460,7 @@ const RequisitionList = () => {
                                 style={{ ...mobileIconBtn, opacity: printingList ? 0.5 : 1 }}
                                 aria-label="Print"
                             >
-                                {printingList ? "⏳" : <PrintIcon />}
+                                {printingList ? <SpinnerIcon size={16} /> : <PrintIcon />}
                             </button>
                             <button onClick={() => navigate("/requisition")} style={mobileIconBtn} aria-label="Dokumen baru">
                                 <NewDocIcon />
@@ -498,24 +471,27 @@ const RequisitionList = () => {
                             <DocActionButton
                                 tableName="M_Requisition"
                                 items={[...selected.values()]}
-                                label={`⛔ Close / Void (${selected.size})`}
+                                label={`Void (${selected.size})`}
+                                icon={<VoidIcon size={16} />}   // kalau DocActionButton mendukung prop icon
                                 onDone={handleDocActionDone}
                                 style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
                             />
                             <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
-                                <span>{printingList ? "⏳" : "🖨️"}</span>
-                                <span>Print</span>
+                                {printingList ? <SpinnerIcon size={16} /> : <PrintIcon size={16} />}
+                                <span className="btn-label">Print</span>
                             </button>
+                            
                             <button onClick={() => navigate("/requisition")} style={headerBtn}>
-                                + New
+                                <NewDocIcon size={16} />
+                                <span className="btn-label">New</span>
                             </button>
                         </div>
                     )
                 }
             />
 
-            <div style={styles.dateFilterRow}>
-                <div style={styles.dateField}>
+        <div style={{ ...styles.dateFilterRow, ...(isMobile && styles.dateFilterRowMobile) }}>
+            <div style={{ ...styles.dateField, ...(isMobile && styles.dateFieldMobile) }}>
                     <label style={styles.dateLabel}>Dari Tanggal</label>
                     <input
                         type="date"
@@ -525,7 +501,7 @@ const RequisitionList = () => {
                         style={styles.dateInput}
                     />
                 </div>
-                <div style={styles.dateField}>
+                <div style={{ ...styles.dateField, ...(isMobile && styles.dateFieldMobile) }}>
                     <label style={styles.dateLabel}>Sampai Tanggal</label>
                     <input
                         type="date"
@@ -535,7 +511,7 @@ const RequisitionList = () => {
                         style={styles.dateInput}
                     />
                 </div>
-                <div style={styles.dateFieldCheckbox}>
+                <div style={{ ...styles.dateFieldCheckbox, ...(isMobile && styles.dateFieldCheckboxMobile) }}>
                     <label style={styles.checkboxLabel}>
                         <input
                             type="checkbox"

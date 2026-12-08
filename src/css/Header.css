@@ -251,18 +251,34 @@
   width: 16px;
   height: 16px;
 }
-.page-header-container { flex-wrap: nowrap; }
-.page-header-left { min-width: 0; flex: 1 1 auto; }
+.page-header-container { 
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  width: 100%;
+  box-sizing: border-box;  
+}
+.page-header-left { 
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-width: 0; 
+  flex: 1 1 auto; 
+}
 .page-header-title {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .page-header-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-content: flex-end;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -292,7 +308,12 @@
     height: 30px;
     color: #1e1b8f;   /* biru tua seperti contoh */
   }
+  .page-header-container.search-open .page-header-left  { flex: 0 0 auto; }
+  .page-header-container.search-open .page-header-right { flex: 1 1 auto; }
   .page-header-search-btn svg { width: 24px; height: 24px; }
+  .page-header-left { flext: 1 1 auto; min-width: 0;  }
+  .page-header-right {flex: 0 0 auto; margin-left: 8px;  }
+   
 }
 
 .page-header-search-box {
@@ -305,6 +326,7 @@
   border: 1.5px solid #e5e7eb;
   border-radius: 8px;
   padding: 4px 6px 4px 12px;
+  max-width: 100%;
 }
 
 /* Saat search terbuka: sisi kiri hanya selebar tombol Home, sisanya untuk input */

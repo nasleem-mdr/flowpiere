@@ -52,4 +52,28 @@
 .ptr-lines { width:100%; border-collapse:collapse; font-size:.82rem; }
 .ptr-lines th, .ptr-lines td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
 .ptr-lines th { background:#f4f6f8; } .ptr-lines .num { text-align:right; }
+.ptr-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ptr-sort:hover { text-decoration: underline; }
+  .ptr-sort-ico { font-size: 10px; opacity: 0.45; }
+  .ptr-sort.active .ptr-sort-ico { opacity: 1; }
+  .ptr-table td { vertical-align: top; }
+
+/* Zebra per grup (overlay, tidak menimpa warna status sel) */
+.ptr-table tr.grp-b > td {
+  background-image: linear-gradient(rgba(240, 240, 190, 0.45), rgba(240, 240, 190, 0.45));
+}
+/* Pemisah antar-grup tegas, antar-PO dalam satu FPB putus-putus */
+.ptr-table tr.first > td { border-top: 1px solid #555; }
+.ptr-table tr.sub > td   { border-top: 1px dashed #888; }
 @media (prefers-reduced-motion:no-preference) { .ptr-card { transition:box-shadow .15s; } }

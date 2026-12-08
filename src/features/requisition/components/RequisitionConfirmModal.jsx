@@ -69,7 +69,12 @@ const RequisitionConfirmModal = ({
               <option key={d.id} value={d.id}>{d.name}</option>
             ))}
           </select>
-          {deptEmpty && (
+          {!departmentsLoading && departments.length === 0 && (
+            <div style={{ color: RED, fontSize: '11px', marginTop: '3px' }}>
+              Daftar department kosong atau tidak dapat diakses. Hubungi administrator.
+            </div>
+          )}
+          {deptEmpty && departments.length > 0 && (
             <div style={{ color: RED, fontSize: '11px', marginTop: '3px' }}>Department wajib diisi.</div>
           )}
         </div>

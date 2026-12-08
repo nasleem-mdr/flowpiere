@@ -7,7 +7,8 @@ import { useRequisitionSubmit } from '@/features/requisition/hooks/useRequisitio
 import { useOfflineRequisitionSync } from '@/features/requisition/hooks/useOfflineRequisitionSync';
 
 // 3. Feature Component
-import { RequisitionSuccessModal, RequisitionConfirmModal } from '@/features/requisition/components';
+import { RequisitionSuccessModal } from '@/features/requisition/components';
+import RequisitionConfirmModal from '@/features/requisition/components/RequisitionConfirmModal';
 
 // 4. Shared Hooks
 import { 
@@ -68,8 +69,8 @@ const RequisitionContainer = () => {
   const [departments, setDepartments]         = useState([]);         // [{id, name}]
   const [departmentId, setDepartmentId]       = useState('');
   const [departmentsLoading, setDepartmentsLoading] = useState(true);
-  const [confirmOpen, setConfirmOpen]               = useState(false);
-  const [pendingMode, setPendingMode]               = useState('complete');
+  // Modal konfirmasi sebelum submit: null (tertutup) | 'draft' | 'complete'
+  const [confirmMode, setConfirmMode]         = useState(null);
   // Description manual — diisi user lewat textarea di CartSidebar/CartPanel,
   // dikirim ke submit() menggantikan REQUISITION_CONFIG.DESCRIPTION yang
   // sebelumnya hardcode. Kosong = fallback ke default di useRequisitionSubmit.
@@ -123,6 +124,7 @@ const RequisitionContainer = () => {
   // ── daftar Departemen (sekali) ─────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
+    setDepartmentsLoading(true);
     (async () => {
       try {
         const res = await idempiereApi(
@@ -134,6 +136,8 @@ const RequisitionContainer = () => {
         if (!cancelled) setDepartments(list);
       } catch (err) {
         console.error('[RequisitionContainer] gagal memuat Departemen:', err);
+      } finally {
+        if (!cancelled) setDepartmentsLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -407,21 +411,30 @@ useEffect(() => {
   handleBarcodeDetectedRef.current = handleBarcodeDetected;
 }, [handleBarcodeDetected]);
 
-// Klik tombol Draft/Complete → hanya buka modal konfirmasi
-const requestSubmit = useCallback((mode) => {
-  setPendingMode(mode);
-  setConfirmOpen(true);
-}, []);
+// ── konfirmasi sebelum submit ─────────────────────────────────────────────
+  // Tombol Draft/Complete di keranjang TIDAK langsung submit: buka modal
+  // konfirmasi (Department & Description wajib, lampiran opsional) dulu.
+  const requestSubmit = (mode) => setConfirmMode(mode);
 
-  // Klik Yes → baru simpan beneran
   const handleConfirmSubmit = async () => {
-    setConfirmOpen(false);
+    const mode = confirmMode;
+    if (!mode) return;
+    // Tutup modal dulu (mencegah klik Yes ganda); isian tetap tersimpan di state.
+    setConfirmMode(null);
+    await handleSubmit(mode);
+  };
+
+// ── submit ────────────────────────────────────────────────────────────────
+  const handleSubmit = async (mode = 'complete') => {
     const result = await submit(
       cart, requesterName, selectedWarehouse?.id,
-      editRequisitionId, description, dateRequired, pendingMode,
-      { attachments: att.stagedFiles, departmentId }
+      editRequisitionId, description, dateRequired, mode,
+      { attachments: att.stagedFiles, departmentId: departmentId || null }
     );
-
+    // submit() sekarang selalu mengembalikan object dengan flag `success`
+    // (bukan null saat gagal), jadi cek eksplisit di sini — sebelumnya
+    // `if (result)` akan selalu true dan modal sukses tetap tampil walau
+    // gagal, karena hasil errornya pun berupa object truthy.
     if (result?.success) {
       setSuccessData({ ...result, warehouseName: selectedWarehouse?.name });
       clearCart();
@@ -431,11 +444,14 @@ const requestSubmit = useCallback((mode) => {
       setIsEditMode(false);
       setEditRequisitionId(null);
       setDescription('');
-      setDepartmentId(null);
+      // Departemen dipertahankan untuk dokumen baru berikutnya; hanya direset
+      // setelah mengedit dokumen lama (nilainya berasal dari dokumen itu).
+      if (editRequisitionId) setDepartmentId('');
       setDateRequired(new Date().toISOString().split('T')[0]);
       navigate('/requisition', { replace: true, state: {} });
+      
     }
-    if (result?.attachmentFailures?.length) {
+    if (result.attachmentFailures?.length) {  // ← baru
       alert(
         `Dokumen tersimpan, tetapi ${result.attachmentFailures.length} lampiran gagal diunggah:\n` +
         result.attachmentFailures.map(f => `• ${f.name}: ${f.error}`).join('\n') +
@@ -493,6 +509,24 @@ const requestSubmit = useCallback((mode) => {
         }}
       />
 
+      {/* Konfirmasi Yes/No sebelum Draft/Complete. Disembunyikan sementara saat
+          jendela Lampiran terbuka (state `confirmMode` tetap, jadi kembali lagi setelah ditutup). */}
+      <RequisitionConfirmModal
+        isOpen={!!confirmMode && !attachOpen}
+        mode={confirmMode}
+        description={description}
+        onDescriptionChange={setDescription}
+        departments={departments}
+        departmentsLoading={departmentsLoading}
+        departmentId={departmentId ? Number(departmentId) : null}
+        onDepartmentChange={(id) => setDepartmentId(id == null ? '' : String(id))}
+        attachCount={attachCount}
+        onOpenAttachment={() => setAttachOpen(true)}
+        isSubmitting={isSubmitting}
+        onConfirm={handleConfirmSubmit}
+        onCancel={() => setConfirmMode(null)}
+      />
+
       <BarcodeScanner
         isOpen={scannerOpen}
         onDetected={handleBarcodeDetected}
@@ -502,21 +536,7 @@ const requestSubmit = useCallback((mode) => {
         isOpen={attachOpen} onClose={() => setAttachOpen(false)}
         att={att} canEdit={canSubmitRequisition} title="📎 Lampiran Requisition"
       />
-      <RequisitionConfirmModal
-        isOpen={confirmOpen}
-        mode={pendingMode}
-        description={description}
-        onDescriptionChange={setDescription}
-        departments={departments}
-        departmentsLoading={departmentsLoading}
-        departmentId={departmentId}
-        onDepartmentChange={setDepartmentId}
-        attachCount={attachCount}
-        onOpenAttachment={() => setAttachOpen(true)}
-        isSubmitting={isSubmitting}
-        onConfirm={handleConfirmSubmit}
-        onCancel={() => setConfirmOpen(false)}
-      />
+      
       {/* ── Top Bar ─────────────────────────────────────────────────────── */}
       <div className='header-content'>
        

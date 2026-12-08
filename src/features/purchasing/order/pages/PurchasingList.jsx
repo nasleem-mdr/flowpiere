@@ -18,7 +18,10 @@ import {
     buildStatusCondition, 
 } from "@/utils/docStatus";
 import { listPageStyles as styles } from "@/utils/listPageStyles";
-
+import { 
+    PrintIcon, NewDocIcon, SpinnerIcon, ExcelIcon, VoidIcon, 
+    EditIcon, RevisiIcon, PreviewIcon,
+} from "@/shared/components/icon";
 import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
 
@@ -43,7 +46,11 @@ const uniformBtn = (width, height = 30) => ({
     lineHeight: 1,
 });
 const PurchasingList = () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const firstOfMonthStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`;
+    //const todayStr = new Date().toISOString().split("T")[0];
     const { orgInfo } = useOrgInfo();
     const [orders, setOrders]             = useState([]);
     const [loading, setLoading]           = useState(false);
@@ -54,11 +61,32 @@ const PurchasingList = () => {
     const [totalAmountAll, setTotalAmountAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
     const [previewOrder, setPreviewOrder]   = useState(null);   // PO yang sedang di-preview
-    const [startDate, setStartDate]       = useState(todayStr);
+    //const [startDate, setStartDate]       = useState(todayStr);
+    const [startDate, setStartDate]         = useState(firstOfMonthStr);
     const [endDate, setEndDate]           = useState(todayStr);
     const pageSize                        = 10;
     const navigate                        = useNavigate();
-    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+    const MOBILE_BREAKPOINT = 768;
+
+    // Hook kecil, bisa dipindah ke @/shared/hooks/useIsMobile.js
+    const useIsMobile = (breakpoint = MOBILE_BREAKPOINT) => {
+        const query = `(max-width: ${breakpoint - 1}px)`;
+        const [isMobile, setIsMobile] = useState(
+            () => typeof window !== "undefined" && window.matchMedia(query).matches
+        );
+
+        useEffect(() => {
+            const mql = window.matchMedia(query);
+            const onChange = (e) => setIsMobile(e.matches);
+            setIsMobile(mql.matches); // sinkronkan saat mount
+            mql.addEventListener("change", onChange);
+            return () => mql.removeEventListener("change", onChange);
+        }, [query]);
+
+        return isMobile;
+    };
+    const isMobile = useIsMobile();
+
     // --- Pilihan baris untuk aksi massal Close/Void ---
     const [selected, setSelected] = useState(() => new Map());
     const toDocItem = (o) => ({ id: o._orderId, documentNo: o.DocumentNo, status: o._status });
@@ -254,38 +282,18 @@ const PurchasingList = () => {
                     }}
                     title={isEditDisabled ? `Status ${getStatusLabel(item._status)} tidak dapat diubah` : editTitle}
                 >
-                    <span>{item._status === "NA" ? "🔁" : "✏️"}</span>
-                    <span className="btn-label">{item._status === "NA" ? "Revisi" : "Edit"}</span>
+                    <span>{item._status === "NA" ? <RevisiIcon /> : <EditIcon />}</span>
+                    {!isMobile && <span>{item._status === "NA" ? "Revisi" : "Edit"}</span>}
                 </button>
-                {/*
-                <button
-                    onClick={() => !isDownloadDisabled ? handleDownload(item) : null}
-                    disabled={isDownloadDisabled}
-                    style={{
-                        ...btnStyle,
-                        backgroundColor: isDownloadDisabled ? "#ccc" : "#546e7a",
-                        cursor:          isDownloadDisabled ? "not-allowed" : "pointer",
-                        opacity:         isDownloadDisabled ? 0.6 : 1,
-                    }}
-                    title={
-                        item._status !== "CO"
-                            ? `Download hanya tersedia untuk dokumen dengan status Completed`
-                            : "Download Dokumen"
-                    }
-                >
-                    <span>{isDownloading ? "⏳" : "⬇️"}</span>
-                    <span className="btn-label">Download</span>
-                </button>
-                */}
-
+                
                 {/* Preview PO (modal) — bisa untuk semua status, termasuk Draft */}
                 <button
                     onClick={() => setPreviewOrder(item)}
                     style={{ ...btnStyle, backgroundColor: "#00897b", cursor: "pointer" }}
                     title="Preview dokumen PO"
                 >
-                    <span>👁️</span>
-                    <span className="btn-label">Preview</span>
+                    <PreviewIcon />
+                    {!isMobile && <span>Preview</span>}
                 </button>
                 <WorkflowProgressButton
                     tableName="C_Order"
@@ -424,9 +432,21 @@ const PurchasingList = () => {
         }
     };
 
-    const headerBtn = isMobile
-    ? { ...styles.newBtn, ...uniformBtn("auto", 32), minWidth: 44, padding: "0 10px" }
-    : { ...styles.newBtn, ...uniformBtn(HEADER_BTN_W, 32) };
+     const mobileIconBtn = {
+            background: "transparent",
+            border: "none",
+            boxShadow: "none",
+            padding: 2,
+            minWidth: 28,
+            height: 30,
+            fontSize: 20,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+        };
+        
+        const headerBtn = { ...styles.newBtn, ...uniformBtn(HEADER_BTN_W, 32) }; 
 
     return (
         <div style={styles.cardContainer}>
@@ -437,26 +457,57 @@ const PurchasingList = () => {
                 activeFilter={statusFilter}
                 onFilterChange={handleFilterChange}
                 extraAction={
-                    <div style={{ ...styles.headerActions, alignItems: "center" }}>
-                        <DocActionButton
-                            tableName="C_Order"
-                            items={[...selected.values()]}
-                            label={isMobile ? `⛔ (${selected.size})` : `⛔ Close / Void (${selected.size})`}
-                            onDone={handleDocActionDone}
-                            style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
-                        />
-                        <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
-                            <span>{printingList ? '⏳' : '🖨️'}</span>
-                            <span className="btn-label">Print</span>
-                        </button>
-                        <button onClick={handleExportExcel} disabled={exporting} style={headerBtn}>
-                            <span>{exporting ? '⏳' : '📊'}</span>
-                            <span className="btn-label">Excel</span>
-                        </button>
-                        <button onClick={() => navigate("/purchasing")} style={headerBtn}>
-                            + New
-                        </button>
-                    </div>
+                    isMobile ? (
+                        // ===== CABANG MOBILE: hanya ikon =====
+                        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                            <DocActionButton
+                                bare
+                                tableName="C_Order"
+                                items={[...selected.values()]}
+                                badge={selected.size}
+                                onDone={handleDocActionDone}
+                                style={mobileIconBtn}
+                            />
+                            <button
+                                onClick={handlePrintList}
+                                disabled={printingList}
+                                style={{ ...mobileIconBtn, opacity: printingList ? 0.5 : 1 }}
+                                aria-label="Print"
+                            >
+                                {printingList ? <SpinnerIcon size={16} />  : <PrintIcon />}
+                            </button>
+                            <button
+                                onClick={() => navigate("/purchasing")}
+                                style={mobileIconBtn}
+                                aria-label="Dokumen baru"
+                            >
+                                <NewDocIcon />
+                            </button>
+                        </div>
+                    ) : (
+                        <div style={{ ...styles.headerActions, alignItems: "center" }}>
+                            <DocActionButton
+                                tableName="C_Order"
+                                items={[...selected.values()]}
+                                label={`Void (${selected.size})`}
+                                icon={<VoidIcon size={22} />}   // kalau DocActionButton mendukung prop icon
+                                onDone={handleDocActionDone}
+                                style={{ ...headerBtn, backgroundColor: "#6d4c41" }}
+                            />
+                            <button onClick={handlePrintList} disabled={printingList} style={headerBtn}>
+                                {printingList ? <SpinnerIcon size={16} /> : <PrintIcon size={16} />}
+                                <span className="btn-label">Print</span>
+                            </button>
+                            <button onClick={handleExportExcel} disabled={exporting} style={headerBtn}>
+                                {exporting ? <SpinnerIcon size={16} /> : <ExcelIcon size={16} />}
+                                <span className="btn-label">Excel</span>
+                            </button>
+                            <button onClick={() => navigate("/purchasing")} style={headerBtn}>
+                                <NewDocIcon size={16} />
+                                <span className="btn-label">New</span>
+                            </button>
+                        </div>
+                    )
                 }
             />
 

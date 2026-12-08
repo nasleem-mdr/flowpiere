@@ -35,18 +35,43 @@ export const listPageStyles = {
         transition: "all 0.2s ease",
         whiteSpace: "nowrap",
     },
+    // ── Aksi per baris ────────────────────────────────────────────────
     actionContainer: {
         display: "flex",
-        gap: "4px",
+        rowGap: "4px",
+        columnGap: "4px",
         alignItems: "center",
         flexWrap: "nowrap",
     },
+    // Mobile (kartu): rata kanan, turun ke baris berikutnya kalau tidak muat.
+    actionContainerMobile: {
+        flexWrap: "wrap",
+        justifyContent: "flex-end",
+        rowGap: "6px",          // menimpa rowGap, tidak lagi bentrok dengan gap
+    },
+
+    // ── Filter tanggal ────────────────────────────────────────────────
     dateFilterRow: {
         display: "flex",
-        gap: "12px",
+        rowGap: "12px",
+        columnGap: "12px",
         flexWrap: "wrap",
         margin: "12px 0 16px",
         alignItems: "flex-end",
+    },
+    dateFilterRowMobile: {
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        rowGap: "10px",
+        columnGap: "12px",
+        alignItems: "end",
+    },
+
+    headerActions: {
+        display: "flex",
+        rowGap: "6px",
+        columnGap: "6px",
+        flexWrap: "wrap",
     },
     dateField: {
         display: "flex",
@@ -54,6 +79,10 @@ export const listPageStyles = {
         gap: "4px",
         flex: "0 0 auto",
         width: "160px",
+    },
+    dateFieldMobile: {
+        width: "100%",
+        minWidth: 0,
     },
     dateLabel: {
         fontSize: "12px",
@@ -67,7 +96,27 @@ export const listPageStyles = {
         fontSize: "13px",
         width: "100%",
         boxSizing: "border-box",
+        minWidth: 0,
     },
+    // Sebelumnya tidak ada, padahal dipakai di RequisitionList.
+    dateFieldCheckbox: {
+        display: "flex",
+        alignItems: "center",
+        paddingBottom: "8px",
+    },
+    dateFieldCheckboxMobile: {
+        gridColumn: "1 / -1",
+        paddingBottom: 0,
+    },
+    checkboxLabel: {
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
+        fontSize: "13px",
+        color: "#333",
+        cursor: "pointer",
+    },
+
     headerActions: {
         display: "flex",
         gap: "6px",
