@@ -15,4 +15,5 @@ export const dashboardWidgetMap = {
   outstandingInvoice:      { windowKey: 'outstandingInvoice', component: lazy(() => import('@/features/sales/invoice/pages/OutstandingInvoiceReport')) },
   dashboardMenu:           { windowKey: 'dashboardMenu', component: lazy(() => import('@/features/dashboard/pages/DashboardMenu'))},
   productAnalysis:         { windowKey: 'productAnalysis', component: lazy(() => import('@/features/reporting/product-analysis/pages/ProductAnalysisContainer')) },
+  pendingApproval:         { windowKey: 'pendingApproval',  component: lazy(() => import('@/features/dashboard/pages/PendingApprovalWidget'))},
 };

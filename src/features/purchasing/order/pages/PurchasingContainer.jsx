@@ -50,6 +50,8 @@ import {
 
 //import usePurchaseDocTypes from '@/features/purchasing/order/hooks/usePurchaseDocTypes';
 
+import SubstituteProductModal from '@/features/purchasing/order/components/SubstituteProductModal';
+import { useRequisitionsForPO } from '@/features/requisition/hooks/useRequisitionsForPO';
 import { useAccess } from '@/context/AccessContext';
 import { COLOR, RADIUS } from '@/utils/styleTokens';
 import { idempiereApi, fkId } from '@/api/idempiereApi';
@@ -76,6 +78,34 @@ const PURCHASING_CONFIG = {
   DESCRIPTION:  'Purchase Order via Web',
 };
 
+
+// Bentuk "line" yang dipahami SubstituteProductModal & substituteLine()
+// (useRequisitionsForPO). Modal selalu mengacu ke produk ASLI FPB lewat
+// `originalLine` (kategori, produk yang dikecualikan dari daftar, judul),
+// sedangkan top-level = kondisi baris cart sekarang (produk terpakai, vendor).
+const toSubstituteLine = (t) => {
+  const origUnits = t.UnitsPerBaseUom || 1;
+  const originalLine = {
+    M_RequisitionLine_ID: t.sourceRequisitionLineId,
+    M_Product_ID:  t.OriginalProductId ?? t.M_Product_ID,
+    ProductName:   t.OriginalProductName ?? t.Name,
+    CategoryID:    t.CategoryID,
+    CategoryName:  t.CategoryName,
+    C_UOM_ID:      t.C_UOM_ID,
+    UomName:       t.UomName,
+    QtyEntered:    t.Qty,
+    Qty:           t.Qty * origUnits,
+  };
+  return {
+    ...originalLine,
+    M_Product_ID:  t.M_Product_ID,
+    ProductName:   t.Name,
+    C_BPartner_ID: t.C_BPartner_ID,
+    VendorName:    t.VendorName,
+    isSubstituted: !!t.isSubstituted,
+    originalLine,
+  };
+};
 
 const PurchasingContainer = () => {
   const navigate  = useNavigate();
@@ -110,6 +140,7 @@ const PurchasingContainer = () => {
   const [invoiceDocTypeId, setInvoiceDocTypeId] = useState(null);
   const [paymentDocTypeId, setPaymentDocTypeId] = useState(null);
   const [vendorPickerTarget, setVendorPickerTarget] = useState(null);
+  const [substituteItemKey, setSubstituteItemKey] = useState(null);
   const [editOrderId, setEditOrderId]         = useState(null);
   const [editOrderDocNo, setEditOrderDocNo]   = useState(null);
   const [editOrderStatus, setEditOrderStatus] = useState(null);
@@ -129,10 +160,11 @@ const PurchasingContainer = () => {
 
   const { products, loading: productsLoading, fetchProducts, search, searchValue, setSearchValue } = useProductSearch();
   const {
-    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor, updateDescription,
+    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor, updateProduct, updateDescription,
     clearCart, totalItems, totalAmount, vendorGroups,
   } = usePOCart();
   const { fetchDefaultVendor } = useProductVendorInfo();
+  const { searchSubstituteProducts, substituteLine } = useRequisitionsForPO();
   const { toBaseQty } = useUomConversion();
   const { submit, isSubmitting } = usePurchaseOrderSubmit({
     docTypeId,
@@ -446,6 +478,39 @@ useEffect(() => {
           } catch { /* fallback pakai identifier dari line kalau gagal */ }
         }));
 
+        // Nama UOM diambil dari kolom Name C_UOM — BUKAN identifier FK pada line. Identifier
+        // C_UOM bisa berisi gabungan Name + simbol (mis. "Unit EA"), sedangkan di cart seharusnya
+        // hanya "Unit" (sama seperti saat produk ditambahkan lewat pilihan UOM).
+        const uomNameMap = new Map();
+        {
+          const uomIds = new Set();
+          lines.forEach(l => {
+            const u = fkId(l.C_UOM_ID) ?? l.C_UOM_ID?.id;
+            if (u != null) uomIds.add(String(u));
+          });
+          productMap.forEach(p => {
+            const b = p?.C_UOM_ID ? (fkId(p.C_UOM_ID) ?? p.C_UOM_ID?.id) : null;
+            if (b != null) uomIds.add(String(b));
+          });
+          if (uomIds.size > 0) {
+            try {
+              const uomRes = await idempiereApi(
+                `/models/c_uom?$filter=${[...uomIds].map(id => `C_UOM_ID eq ${id}`).join(' or ')}` +
+                `&$select=C_UOM_ID,Name`
+              );
+              (Array.isArray(uomRes.records) ? uomRes.records : []).forEach(r =>
+                uomNameMap.set(String(r.id ?? r.C_UOM_ID), r.Name)
+              );
+            } catch { /* fallback ke identifier line */ }
+          }
+        }
+
+        // [UOM-DEBUG] sementara
+        console.log('[UOM-DEBUG] edit PO — UOM tiap line', lines.map(l => ({
+          lineUom_raw: l.C_UOM_ID,
+          lineUom_resolvedName: uomNameMap.get(String(fkId(l.C_UOM_ID) ?? l.C_UOM_ID?.id)),
+        })), 'uomNameMap:', Object.fromEntries(uomNameMap));
+
         const cartItems = lines.map(line => {
           const lineId     = line.id ?? line.C_OrderLine_ID;
           const productId  = fkId(line.M_Product_ID) ?? line.M_Product_ID?.id;
@@ -469,9 +534,9 @@ useEffect(() => {
             M_Product_ID: productId,
             Name:         product?.Name || line.M_Product_ID?.identifier || `Produk #${productId}`,
             C_UOM_ID:     uomId,
-            UomName:      line.C_UOM_ID?.identifier || '',
+            UomName:      uomNameMap.get(String(uomId)) || line.C_UOM_ID?.identifier || '',
             BaseUOM_ID:   baseUomId,
-            BaseUOMName:  '',
+            BaseUOMName:  uomNameMap.get(String(baseUomId)) || '',
             UnitsPerBaseUom: (qtyEntered > 0 && qtyOrdered > 0) ? (qtyOrdered / qtyEntered) : 1,
             Qty:          qtyEntered,
             Price:        parseFloat(line.PriceEntered ?? line.PriceActual ?? 0),
@@ -585,6 +650,14 @@ useEffect(() => {
   // usePurchaseOrderSubmit.jsx untuk konversi saat submit PO.
   const handleConfirmAddToCart = useCallback(async (product, qty, uom) => {
     closeProductDetail();
+    // [UOM-DEBUG] sementara — hapus setelah masalah teks UOM ("Unit EA") ketemu.
+    console.log('[UOM-DEBUG] handleConfirmAddToCart', {
+      product: product.Name,
+      product_C_UOM_ID: product.C_UOM_ID,
+      product_C_UOM_Name: product.C_UOM_Name,
+      chosenUom: uom,
+      productUomOptions: product.uomOptions,
+    });
     const suggestion = await fetchDefaultVendor(product.M_Product_ID);
     const basePrice = suggestion.default?.Price ?? 0;
     const unitsPerEntered = toBaseQty(1, uom); // 1 6-Pack → 6 (base unit per 1 entered unit)
@@ -610,6 +683,13 @@ useEffect(() => {
     const found = products.find(p => p.Value?.toUpperCase() === code.toUpperCase());
     setScannerOpen(false);
     if (found) {
+      // [UOM-DEBUG] sementara
+      console.log('[UOM-DEBUG] barcode addItem', {
+        product: found.Name,
+        C_UOM_ID: found.C_UOM_ID,
+        C_UOM_Name: found.C_UOM_Name,
+        uomOptions: found.uomOptions,
+      });
       const suggestion = await fetchDefaultVendor(found.M_Product_ID);
       // Barcode selalu tambah dalam UOM DASAR produk (tidak ada langkah
       // pilih UOM di alur scan cepat ini) — jadi harga TIDAK perlu
@@ -663,6 +743,70 @@ useEffect(() => {
     if (vendorPickerTarget) updateVendor(vendorPickerTarget, vendor);
     setVendorPickerTarget(null);
   }, [vendorPickerTarget, updateVendor]);
+
+  // ── Ganti produk (substitusi) per item cart — link FPB ikut terbawa ──────
+  const substituteTarget = useMemo(
+    () => (substituteItemKey ? cart.find(i => lineKey(i) === substituteItemKey) ?? null : null),
+    [cart, substituteItemKey]
+  );
+  const substituteModalLine = useMemo(
+    () => (substituteTarget ? toSubstituteLine(substituteTarget) : null),
+    [substituteTarget]
+  );
+
+  // Terapkan produk baru ke 1 baris cart. Dipakai utk "Ganti produk" maupun
+  // "Kembalikan produk asli". Return { ok, error? } (kontrak SubstituteProductModal).
+  const applySubstitute = useCallback(async (itemKey, target, product) => {
+    const res = await substituteLine(toSubstituteLine(target), product);
+    if (!res.ok) return res;
+
+    const l = res.line;
+    const origId = target.OriginalProductId ?? target.M_Product_ID;
+    updateProduct(itemKey, {
+      M_Product_ID:    l.M_Product_ID,
+      Name:            l.ProductName,
+      BaseUOM_ID:      l.BaseUOM_ID,
+      BaseUOMName:     l.BaseUOMName,
+      UnitsPerBaseUom: l.UnitsPerBaseUom,
+      BaseQty:         l.Qty,
+      Price:           l.Price,
+      C_BPartner_ID:   l.C_BPartner_ID,
+      VendorName:      l.VendorName,
+      // pilihan UOM milik produk lama tidak berlaku utk produk baru
+      uomOptions:      undefined,
+      selectedUom:     undefined,
+      isSubstituted:       String(l.M_Product_ID) !== String(origId),
+      OriginalProductId:   origId,
+      OriginalProductName: target.OriginalProductName ?? target.Name,
+    });
+    return res;
+  }, [substituteLine, updateProduct]);
+
+  const handleProductSubstituteClick = useCallback((item, itemKey) => {
+    if (editOrderId) {
+      alert(
+        'Produk tidak bisa diganti saat mode edit PO.\nBatalkan edit dulu (tombol "Batalkan Edit") kalau memang perlu produk lain.',
+        'Mode Edit'
+      );
+      return;
+    }
+    setSubstituteItemKey(itemKey);
+  }, [editOrderId]);
+
+  const handleSubstitutePicked = useCallback(async (product) => {
+    if (!substituteTarget) return { ok: false, error: 'Baris tidak ditemukan di cart.' };
+    return applySubstitute(substituteItemKey, substituteTarget, product);
+  }, [substituteTarget, substituteItemKey, applySubstitute]);
+
+  const handleProductRevert = useCallback(async (item, itemKey) => {
+    const res = await applySubstitute(itemKey, item, {
+      M_Product_ID: item.OriginalProductId,
+      Name:         item.OriginalProductName,
+      BaseUOM_ID:   item.OriginalBaseUOM_ID,
+      BaseUOMName:  item.OriginalBaseUOMName,
+    });
+    if (!res.ok) alert(res.error || 'Gagal mengembalikan produk asli.', 'Kembalikan Produk');
+  }, [applySubstitute]);
 
   const handleWarehouseChange = useCallback(async (e) => {
   const id    = Number(e.target.value);
@@ -811,6 +955,13 @@ useEffect(() => {
         warehouseId={warehouseInfo?.id}
         onClose={() => setImportOpen(false)}
         onImport={handleImportFromRequisition}
+      />
+      <SubstituteProductModal
+        isOpen={substituteItemKey !== null}
+        line={substituteModalLine}
+        onClose={() => setSubstituteItemKey(null)}
+        searchProducts={searchSubstituteProducts}
+        onSelect={handleSubstitutePicked}
       />
       <AttachmentModal
         isOpen={attachOpen} onClose={() => setAttachOpen(false)}
@@ -1194,6 +1345,8 @@ useEffect(() => {
             onPriceChange={updatePrice}
             onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
             onVendorClick={handleVendorClick}
+            onProductSubstitute={canSubmitPO ? handleProductSubstituteClick : undefined}
+            onProductRevert={canSubmitPO ? handleProductRevert : undefined}
             onClearCart={canSubmitPO ? handleClearCart : undefined}
             totalItems={totalItems}
             totalAmount={totalAmount}
@@ -1226,6 +1379,8 @@ useEffect(() => {
           onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
           onUomChange={handleCartUomChange}
           onVendorClick={handleVendorClick}
+          onProductSubstitute={canSubmitPO ? handleProductSubstituteClick : undefined}
+            onProductRevert={canSubmitPO ? handleProductRevert : undefined}
           onClearCart={canSubmitPO ? handleClearCart : undefined}
           totalItems={totalItems}
           totalAmount={totalAmount}

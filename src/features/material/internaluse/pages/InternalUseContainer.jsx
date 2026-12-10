@@ -23,6 +23,7 @@ import {
 import { 
   InternalUseCartPanel, 
   ChargePickerModal, 
+  CostCenterPickerModal,
   InventoryPickerModal, 
   InternalUseSuccessModal, 
   InternalUseCartSidebar,
@@ -58,6 +59,7 @@ const InternalUseContainer = () => {
   const [detailOpen, setDetailOpen]   = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [chargePickerTarget, setChargePickerTarget] = useState(null);
+  const [costCenterPickerTarget, setCostCenterPickerTarget] = useState(null);
 
   const searchRef = useRef(null);
   const alert = (message, title = 'Perhatian') => setDialog({ isOpen: true, title, message });
@@ -68,7 +70,7 @@ const InternalUseContainer = () => {
 
   const { products, loading: productsLoading, fetchProducts, search, searchValue, setSearchValue } = useProductSearch();
   const {
-    cart, addItem, addItems, removeItem, removeItems, updateQty, updateCharge, updateUom,
+    cart, addItem, addItems, removeItem, removeItems, updateQty, updateCharge, updateCostCenter, updateDescription, updateUom,
     setItemResolving, updateItemWarehouseStock,
     clearCart, totalItems, totalQty, missingChargeCount,
   } = useInternalUseCart();
@@ -227,6 +229,22 @@ const InternalUseContainer = () => {
     if (chargePickerTarget) updateCharge(chargePickerTarget, charge);
     setChargePickerTarget(null);
   }, [chargePickerTarget, updateCharge]);
+
+  // Cost Center OPSIONAL per item — picker modal sama polanya dgn Charge,
+  // plus handler clear karena field ini boleh dikosongkan lagi.
+  const handleCostCenterClick = useCallback((item) => {
+    setCostCenterPickerTarget(item.M_Product_ID);
+  }, []);
+
+  const handleCostCenterPicked = useCallback((costCenter) => {
+    if (costCenterPickerTarget) updateCostCenter(costCenterPickerTarget, costCenter);
+    setCostCenterPickerTarget(null);
+  }, [costCenterPickerTarget, updateCostCenter]);
+
+  const handleCostCenterClear = useCallback((productId) => {
+    updateCostCenter(productId, null);
+  }, [updateCostCenter]);
+
   // Ganti gudang AKTIF (default untuk produk yang ditambahkan berikutnya).
   // Item yang sudah ada di cart tetap memakai gudangnya sendiri
   // (diubah lewat dropdown 🏭 di tiap item).
@@ -296,7 +314,7 @@ useEffect(() => {
 
       const res = await idempiereApi(
         `/models/m_inventoryline?$filter=M_Inventory_ID eq ${invId}` +
-        `&$select=M_Product_ID,M_Locator_ID,QtyInternalUse,C_Charge_ID`
+        `&$select=M_Product_ID,M_Locator_ID,QtyInternalUse,C_Charge_ID,C_CostCenter_ID,Description`
       );
 
       const items = [];
@@ -317,6 +335,9 @@ useEffect(() => {
           LocatorName:    stock.LocatorName,
           C_Charge_ID:    idOf(line.C_Charge_ID) ?? stock.DefaultChargeId,
           ChargeName:     line.C_Charge_ID?.identifier || stock.DefaultChargeName,
+          C_CostCenter_ID: idOf(line.C_CostCenter_ID) ?? null,
+          CostCenterName:  line.C_CostCenter_ID?.identifier ?? null,
+          Description:     line.Description ?? '',
           uomOptions:     stock.uomOptions,
           selectedUom:    uom,
         });
@@ -395,6 +416,12 @@ const handleSubmit = async (submitMode = 'complete') => {
         isOpen={chargePickerTarget !== null}
         onClose={() => setChargePickerTarget(null)}
         onSelect={handleChargePicked}
+      />
+
+      <CostCenterPickerModal
+        isOpen={costCenterPickerTarget !== null}
+        onClose={() => setCostCenterPickerTarget(null)}
+        onSelect={handleCostCenterPicked}
       />
 
       <InternalUseSuccessModal
@@ -579,6 +606,9 @@ const handleSubmit = async (submitMode = 'complete') => {
             onRemove={removeItem}
             onQtyChange={updateQty}
             onChargeClick={handleChargeClick}
+            onCostCenterClick={handleCostCenterClick}
+            onCostCenterClear={handleCostCenterClear}
+            onDescriptionChange={updateDescription}
             onUomChange={updateUom}
             onWarehouseChange={handleItemWarehouseChange}
             onClearCart={canSubmitIU ? clearCart : undefined}
@@ -606,6 +636,9 @@ const handleSubmit = async (submitMode = 'complete') => {
           onRemove={removeItem}
           onQtyChange={updateQty}
           onChargeClick={handleChargeClick}
+            onCostCenterClick={handleCostCenterClick}
+            onCostCenterClear={handleCostCenterClear}
+            onDescriptionChange={updateDescription}
           onUomChange={updateUom}
           onWarehouseChange={handleItemWarehouseChange}
           onClearCart={canSubmitIU ? clearCart : undefined}

@@ -30,10 +30,11 @@
 * di-PO 2, salah dianggap lunas). Sisa qty FPB dihitung dari Σ qty baris PO yang
 * ter-link (lihat useRequisitionsForPO.jsx), dan hanya PO berstatus CO/CL/IP/WP
 * yang menghabiskan sisa — jadi PO Draft tidak "mengunci" FPB, dan PO yang di-void
-* otomatis mengembalikan sisanya. Link ditulis SEKALI saat baris PO dibuat/diupdate
-* (draft maupun complete), tanpa PUT tambahan ke M_RequisitionLine.
-* Field native M_RequisitionLine.C_OrderLine_ID TIDAK ditulis lagi; hanya dibersihkan
-* (unmark) untuk data LEGACY di mode edit.
+* otomatis mengembalikan sisanya. Link custom ditulis saat baris PO dibuat/diupdate
+* (draft maupun complete).
+* Field native M_RequisitionLine.C_OrderLine_ID TETAP ikut diisi (→ baris PO terbaru)
+* tapi hanya kalau submitMode === 'complete', sebagai informasi; ia di-unmark saat
+* baris PO yang ditunjuknya dibuang/diganti di mode edit.
 *
 * ── UOM ENTERED vs BASE — 2 SUMBER, TERGANTUNG ASAL ITEM ──────────────────
 * A) Item dari IMPORT FPB (item.sourceRequisitionLineId ada): QtyOrdered
@@ -115,8 +116,37 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { fetchUomOptions, toBaseQty } = useUomConversion();
 
-  // Unmark field NATIVE M_RequisitionLine.C_OrderLine_ID — HANYA utk data LEGACY
-  // (import sebelum custom field dipakai), saat edit membuang/mengganti line-nya.
+  // Tandai field NATIVE M_RequisitionLine.C_OrderLine_ID → baris PO terbaru yang
+  // memenuhi baris FPB ini. Sifatnya INFORMASI (tampil di window Requisition &
+  // dipakai proses native iDempiere); patokan SISA qty tetap custom field
+  // C_OrderLine.M_RequisitionLine_ID, jadi import parsial tetap benar walau
+  // field native ini cuma bisa menunjuk 1 baris PO.
+  const markRequisitionLineOrdered = useCallback(async (requisitionLineId, orderLineId) => {
+    try {
+      await idempiereApi(`/models/m_requisitionline/${requisitionLineId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ C_OrderLine_ID: { id: orderLineId } }),
+      });
+      return true;
+    } catch (err) {
+      console.error(`[usePurchaseOrderSubmit] gagal update M_RequisitionLine.C_OrderLine_ID #${requisitionLineId}:`, err);
+      return false;
+    }
+  }, []);
+
+  // Tandai native HANYA kalau submitMode === 'complete' (PO draft belum dianggap
+  // menindaklanjuti FPB). Dipanggil utk baris PO baru maupun hasil update/tak berubah.
+  // Return { ok, name } utk pelaporan matchFailures.
+  const linkFpbNative = useCallback(async (item, orderLineId, submitMode) => {
+    if (item.sourceRequisitionLineId && submitMode === 'complete') {
+      const ok = await markRequisitionLineOrdered(item.sourceRequisitionLineId, orderLineId);
+      return { ok, name: `(link FPB) ${item.Name}` };
+    }
+    return { ok: true, name: item.Name };
+  }, [markRequisitionLineOrdered]);
+
+  // Lepas field NATIVE M_RequisitionLine.C_OrderLine_ID — saat edit membuang/mengganti
+  // baris PO yang ditunjuk field itu.
   const unmarkRequisitionLineOrdered = useCallback(async (requisitionLineId) => {
     try {
       await idempiereApi(`/models/m_requisitionline/${requisitionLineId}`, {
@@ -208,18 +238,34 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   // produk yang sama persis dengan baris lama — jadi line-nya tidak pernah
   // di-delete sama sekali, menghindari error dependent-record mis. MRP
   // untuk baris yang sebenarnya tidak perlu diubah struktural-nya).
-  const updateOrderLine = useCallback(async (lineId, item) => {
+  // Return true bila sukses sepenuhnya; false bila update tetap tersimpan TAPI link FPB lama
+  // gagal dilepas (lihat clearReqLink) — pemanggil melaporkannya sebagai peringatan.
+  const updateOrderLine = useCallback(async (lineId, item, { clearReqLink = false } = {}) => {
     const payload = await buildLinePayload(item);
-    // Saat UPDATE, Description yang dikosongkan user & link FPB yang dilepas
-    // harus ikut terhapus di server.
-    await idempiereApi(`/models/c_orderline/${lineId}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        ...payload,
-        Description:          payload.Description ?? null,
-        M_RequisitionLine_ID: payload.M_RequisitionLine_ID ?? null,
-      }),
-    });
+    // Saat UPDATE, Description yang dikosongkan user harus ikut terhapus di server.
+    //
+    // M_RequisitionLine_ID: HANYA dikirim bila ada isinya (link FPB baru/tetap, sudah ada di
+    // payload) atau bila link lama memang harus dilepas (clearReqLink). Untuk PO TANPA
+    // Requisition kolom ini TIDAK dikirim sama sekali — mengirim `null` membuat server menolak
+    // ("Could not convert value null for M_RequisitionLine").
+    const body = {
+      ...payload,
+      Description: payload.Description ?? null,
+      ...(clearReqLink ? { M_RequisitionLine_ID: null } : {}),
+    };
+    try {
+      await idempiereApi(`/models/c_orderline/${lineId}`, { method: 'PUT', body: JSON.stringify(body) });
+      return true;
+    } catch (err) {
+      // Server menolak null untuk kolom link → simpan perubahan lain tanpa melepas link.
+      if (clearReqLink && /requisitionline|convert value null/i.test(String(err?.message || ''))) {
+        console.warn(`[usePurchaseOrderSubmit] link FPB C_OrderLine #${lineId} gagal dilepas, simpan tanpa melepas link:`, err);
+        const { M_RequisitionLine_ID: _drop, ...bodyWithoutLink } = body;
+        await idempiereApi(`/models/c_orderline/${lineId}`, { method: 'PUT', body: JSON.stringify(bodyWithoutLink) });
+        return false;
+      }
+      throw err;
+    }
   }, [buildLinePayload]);
 
   // Jalankan doc-action (atau tidak) sesuai submitMode, kembalikan {docNo, status}.
@@ -468,10 +514,20 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             // Link FPB sudah ikut dibandingkan di isUnchanged, jadi baris yang
             // benar-benar tidak berubah tetap tidak disentuh sama sekali.
             if (!isUnchanged) {
-              await updateOrderLine(existingLineId, item);
+              // Lepas link FPB lama HANYA bila line ini memang pernah ter-link dan item
+              // sekarang tidak lagi membawa FPB. PO tanpa Requisition tidak mengirim apa-apa.
+              const clearReqLink = !!oldLinkId && !item.sourceRequisitionLineId;
+              const linkOk = await updateOrderLine(existingLineId, item, { clearReqLink });
+              if (!linkOk) matchFailures.push(`(lepas link FPB) Line ID #${existingLineId} — perlu dicek manual di iDempiere`);
             }
+            // Field native ikut dipastikan (juga utk baris yang tidak berubah, mis.
+            // PO sebelumnya draft & baru sekarang di-complete).
+            const nat = await linkFpbNative(item, existingLineId, submitMode);
+            if (!nat.ok) matchFailures.push(nat.name);
           } else {
-            await insertOrderLine(editOrderId, orgId, item);
+            const newLineId = await insertOrderLine(editOrderId, orgId, item);
+            const nat = await linkFpbNative(item, newLineId, submitMode);
+            if (!nat.ok) matchFailures.push(nat.name);
           }
         }
 
@@ -485,6 +541,9 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
 
         for (const lineId of linesToRemove) {
           const reqLineId = reqLineByOrderLine.get(String(lineId));
+          // Link custom FPB pada line yang akan dinonaktifkan (kalau ada) — hanya itu yang perlu dilepas.
+          const removedOldData = oldLineDataById.get(String(lineId));
+          const removedLinkId = fkId(removedOldData?.M_RequisitionLine_ID) ?? removedOldData?.M_RequisitionLine_ID?.id ?? null;
           let removed = false;
           try {
             await idempiereApi(`/models/c_orderline/${lineId}`, { method: 'DELETE' });
@@ -498,7 +557,9 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
                   IsActive:    false,
                   QtyEntered:  0,
                   QtyOrdered:  0,
-                  M_RequisitionLine_ID: null,   // lepas link supaya sisa FPB tidak ikut terhitung
+                  // Lepas link supaya sisa FPB tidak ikut terhitung — HANYA bila line ini memang
+                  // ter-link (null untuk line tanpa Requisition ditolak server).
+                  ...(removedLinkId ? { M_RequisitionLine_ID: null } : {}),
                   Description: 'Dihapus dari edit (baris dipertahankan sistem krn ada data terkait, mis. MRP, yg mencegah delete)',
                 }),
               });
@@ -592,7 +653,9 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           if (!orderId) throw new Error(`Gagal membuat header PO untuk vendor "${vendorName}".`);
 
           for (const item of items) {
-            await insertOrderLine(orderId, orgId, item);
+            const newLineId = await insertOrderLine(orderId, orgId, item);
+            const nat = await linkFpbNative(item, newLineId, submitMode);
+            if (!nat.ok) matchFailures.push(nat.name);
           }
 
           // Lampiran diunggah SEBELUM doc-action 'CO' di finalizeOrder.
@@ -655,7 +718,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
     } finally {
       setIsSubmitting(false);
     }
-  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, finalizeOrder, unmarkRequisitionLineOrdered, fetchVendorPaymentTermId]);
+  }, [docTypeId, defaultDescription, onError, insertOrderLine, updateOrderLine, linkFpbNative, finalizeOrder, unmarkRequisitionLineOrdered, fetchVendorPaymentTermId]);
   triggerPurchasingRefresh();
   return { submit, isSubmitting };
 }

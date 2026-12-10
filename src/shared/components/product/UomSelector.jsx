@@ -5,7 +5,7 @@ const UomSelector = ({ item, onUomChange }) => {
   if (!item.uomOptions || item.uomOptions.length <= 1) {
     return (
       <span style={{ fontSize: '11px', color: COLOR.textLt, marginLeft: '4px' }}>
-        {item.selectedUom?.Name || item.C_UOM_Name || 'EA'}
+        {item.selectedUom?.Name || item.UomName || item.C_UOM_Name || 'EA'}
       </span>
     );
   }

@@ -41,8 +41,41 @@ import { formatCurrency } from '@/utils/currency';
 *           user mengubah Qty lagi di cart PO SEBELUM submit (POCartItem.jsx).
 *           Beda dari BaseQty yang nilainya tetap/snapshot.
 * BaseUOMName = nama UOM dasar produk, untuk teks preview itu.
+*
+* ── SPLIT ITEM KE CART ─────────────────────────────────────────────────────
+* Default: 1 baris FPB → 1 item cart (dan cart menggabungkan produk yang sama
+* jadi tambah qty). Checkbox "Pisah jadi item terpisah" memecah 1 baris FPB
+* (qty sisa N) menjadi P item cart, tiap item qty N/P. P hanya boleh pembagi
+* UTUH dari N (tidak boleh pecahan), jadi pilihan P dibatasi ke daftar pembagi.
+* Item hasil split diberi `noMerge: true` + `cartKey` unik supaya cart TIDAK
+* menggabungkannya kembali. Semua item tetap membawa sourceRequisitionLineId
+* yang sama → sisa FPB (Σ qty PO ter-link) tetap benar.
+* State split disimpan TERPISAH dari editableLines (splitConfig) supaya tidak
+* terhapus oleh "Ganti produk" / "Kembalikan produk asli".
 * ─────────────────────────────────────────────────────────────────────────────
 */
+
+const EPS = 0.0001;
+const MAX_SPLIT_PARTS = 50;   // batas wajar jumlah item hasil split per baris FPB
+const round4 = (n) => Math.round((Number(n) || 0) * 1e4) / 1e4;
+const round6 = (n) => Math.round((Number(n) || 0) * 1e6) / 1e6;
+const isWhole = (n) => Math.abs(n - Math.round(n)) < EPS;
+
+// Pilihan jumlah item hasil split: semua pembagi utuh P (2 ≤ P ≤ qty) dari qty.
+// Qty pecahan (mis. 2.5) atau < 2 → tidak bisa di-split (daftar kosong).
+const getSplitOptions = (qty) => {
+  if (!isWhole(qty) || qty < 2) return [];
+  const q = Math.round(qty);
+  const divisors = new Set();
+  for (let d = 1; d * d <= q; d++) {
+    if (q % d === 0) { divisors.add(d); divisors.add(q / d); }
+  }
+  return [...divisors].filter(p => p >= 2 && p <= MAX_SPLIT_PARTS).sort((a, b) => a - b);
+};
+
+const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
   const {
@@ -56,11 +89,14 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
   const [editableLines, setEditableLines]   = useState([]);
   const [manualVendorLineIdx, setManualVendorLineIdx] = useState(null);
   const [substituteLineIdx, setSubstituteLineIdx] = useState(null);
+  // { [M_RequisitionLine_ID]: jumlah item hasil split }. Key ada = checkbox aktif.
+  const [splitConfig, setSplitConfig] = useState({});
 
   useEffect(() => {
     if (isOpen) {
       setActiveRequisition(null);
       setEditableLines([]);
+      setSplitConfig({});
       setSubstituteLineIdx(null);
       fetchApprovedRequisitions({});
     }
@@ -76,11 +112,30 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
 
   const handleSelectRequisition = async (req) => {
     setActiveRequisition(req);
+    setSplitConfig({});
     const lines = await fetchRequisitionLines(req.M_Requisition_ID);
     setEditableLines(lines);
   };
 
   const enteredQty = (l) => (l.QtyEntered ?? l.Qty);
+  const lineKey = (l, idx) => String(l.M_RequisitionLine_ID ?? `idx-${idx}`);
+  const splitPartsOf = (l, idx) => splitConfig[lineKey(l, idx)] || 1;
+
+  const handleToggleSplit = (l, idx, checked) => {
+    const key = lineKey(l, idx);
+    if (!checked) {
+      setSplitConfig(prev => { const { [key]: _drop, ...rest } = prev; return rest; });
+      return;
+    }
+    const options = getSplitOptions(enteredQty(l));
+    if (options.length === 0) return;
+    // Default: pecah penuh sejauh yang diizinkan (mis. 4 → 4 item @1).
+    setSplitConfig(prev => ({ ...prev, [key]: options[options.length - 1] }));
+  };
+
+  const handleSplitPartsChange = (l, idx, parts) => {
+    setSplitConfig(prev => ({ ...prev, [lineKey(l, idx)]: parseInt(parts, 10) }));
+  };
 
   const updateLine = (idx, patch) => {
     setEditableLines(prev => prev.map((l, i) => i === idx ? { ...l, ...patch } : l));
@@ -124,17 +179,23 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
   };
 
   const handleImport = () => {
-    const cartItems = editableLines.map(l => {
+    const cartItems = editableLines.flatMap((l, idx) => {
       const qEntered = enteredQty(l);
-      return {
+      // Pengaman: pastikan hasil bagi tetap utuh (state bisa basi kalau qty berubah).
+      const wanted = splitPartsOf(l, idx);
+      const parts = getSplitOptions(qEntered).includes(wanted) ? wanted : 1;
+      const isSplit = parts > 1;
+      const groupId = isSplit ? uid() : null;
+
+      return Array.from({ length: parts }, (_, p) => ({
         M_Product_ID: l.M_Product_ID,
         Name:         l.ProductName,
         C_UOM_ID:     l.C_UOM_ID,       // UOM entered dari FPB — dibawa apa adanya ke PO
         UomName:      l.UomName,
         BaseUOM_ID:   l.BaseUOM_ID,
-        BaseUOMName:  l.BaseUOMName,    // ← BARU: untuk teks preview di cart
-        Qty:          qEntered,         // qty entered → jadi QtyEntered di C_OrderLine
-        BaseQty:      l.Qty,            // qty base FPB → jadi QtyOrdered di C_OrderLine, apa adanya
+        BaseUOMName:  l.BaseUOMName,    // untuk teks preview di cart
+        Qty:          round4(qEntered / parts),   // qty entered per item → QtyEntered di C_OrderLine
+        BaseQty:      round6(l.Qty / parts),      // qty base per item → QtyOrdered di C_OrderLine
         UnitsPerBaseUom: l.UnitsPerBaseUom ?? (qEntered > 0 ? (l.Qty / qEntered) : 1), // rasio untuk preview live
         Price:        l.Price,
         C_BPartner_ID: l.C_BPartner_ID,
@@ -142,7 +203,24 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
         C_BPartner_Location_ID: l.C_BPartner_Location_ID ?? null,
         sourceRequisitionLineId: l.M_RequisitionLine_ID,
         sourceRequisitionId:     activeRequisition.M_Requisition_ID,
-      };
+        // Dipakai tombol "Ganti produk" di cart (substitusi per item setelah split).
+        CategoryID:          l.CategoryID ?? null,
+        CategoryName:        l.CategoryName ?? '',
+        isSubstituted:       !!l.isSubstituted,
+        // Produk ASLI di FPB (snapshot originalLine kalau sudah diganti di modal ini).
+        OriginalProductId:      (l.originalLine ?? l).M_Product_ID,
+        OriginalProductName:    (l.originalLine ?? l).ProductName,
+        OriginalBaseUOM_ID:     (l.originalLine ?? l).BaseUOM_ID,
+        OriginalBaseUOMName:    (l.originalLine ?? l).BaseUOMName,
+        // ── hasil split: cart WAJIB tidak menggabungkan item ini dgn produk yg sama ──
+        ...(isSplit && {
+          noMerge:    true,
+          cartKey:    `${groupId}-${p + 1}`,   // identitas unik item di cart
+          splitGroup: groupId,                 // semua item dari 1 baris FPB
+          splitIndex: p + 1,
+          splitTotal: parts,
+        }),
+      }));
     });
     onImport(cartItems, activeRequisition);
     onClose();
@@ -157,6 +235,7 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
 
   const distinctVendors = new Set(editableLines.filter(l => l.C_BPartner_ID).map(l => l.C_BPartner_ID));
   const missingVendorCount = editableLines.filter(l => !l.C_BPartner_ID).length;
+  const totalCartItems = editableLines.reduce((s, l, i) => s + splitPartsOf(l, i), 0);
   const grandTotal = editableLines.reduce((s, l) => s + enteredQty(l) * (l.Price || 0), 0);
   const statusLabel = (s) => ({ CO: 'Completed' }[s] || s);
 
@@ -260,7 +339,7 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
             ) : (
               <>
                 <button
-                  onClick={() => { setActiveRequisition(null); setEditableLines([]); }}
+                  onClick={() => { setActiveRequisition(null); setEditableLines([]); setSplitConfig({}); }}
                   style={{
                     background: 'none', border: 'none', color: COLOR.primary,
                     fontSize: '13px', cursor: 'pointer', padding: 0, marginBottom: '12px', fontWeight: 600,
@@ -350,6 +429,65 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
                             >Kembalikan produk asli</button>
                           )}
                         </div>
+
+                        {(() => {
+                          const qty = enteredQty(l);
+                          const options = getSplitOptions(qty);
+                          const parts = splitPartsOf(l, idx);
+                          const isSplit = parts > 1;
+                          // qty 1 / kurang: tidak ada yang perlu dipecah → tidak ditampilkan.
+                          if (qty < 2) return null;
+                          // qty pecahan atau tanpa pembagi utuh: tampil nonaktif + alasan.
+                          const disabled = options.length === 0;
+                          return (
+                            <div style={{
+                              display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap',
+                              marginBottom: '6px', fontSize: '12px', color: COLOR.textMd,
+                            }}>
+                              <label style={{
+                                display: 'flex', alignItems: 'center', gap: '6px',
+                                cursor: disabled ? 'not-allowed' : 'pointer',
+                                opacity: disabled ? 0.55 : 1,
+                              }}>
+                                <input
+                                  type="checkbox"
+                                  checked={isSplit}
+                                  disabled={disabled}
+                                  onChange={e => handleToggleSplit(l, idx, e.target.checked)}
+                                />
+                                Pisah jadi item terpisah di cart
+                              </label>
+
+                              {isSplit && (
+                                <>
+                                  <select
+                                    value={parts}
+                                    onChange={e => handleSplitPartsChange(l, idx, e.target.value)}
+                                    style={{
+                                      padding: '4px 6px', border: `1px solid ${COLOR.border}`,
+                                      borderRadius: RADIUS.sm, fontSize: '12px', color: COLOR.textDk,
+                                    }}
+                                  >
+                                    {options.map(p => (
+                                      <option key={p} value={p}>{p} item × {qty / p} {l.UomName}</option>
+                                    ))}
+                                  </select>
+                                  <span style={{ color: COLOR.textLt }}>
+                                    (total tetap {qty} {l.UomName})
+                                  </span>
+                                </>
+                              )}
+
+                              {disabled && (
+                                <span style={{ color: COLOR.textLt }}>
+                                  {isWhole(qty)
+                                    ? `Qty ${qty} tidak punya pembagi utuh (maks ${MAX_SPLIT_PARTS} item).`
+                                    : `Qty ${qty} pecahan — tidak bisa dipisah.`}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
 
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                           {l.vendorOptions.length > 0 ? (
@@ -448,7 +586,8 @@ const RequisitionToPOImportModal = ({ isOpen, onClose, onImport }) => {
                   cursor: missingVendorCount > 0 ? 'not-allowed' : 'pointer',
                 }}
               >
-                📥 Import {editableLines.length} Item ke Daftar Purchase Order
+                📥 Import {totalCartItems} Item ke Daftar Purchase Order
+                {totalCartItems !== editableLines.length && ` (dari ${editableLines.length} baris FPB)`}
               </button>
             </div>
           )}

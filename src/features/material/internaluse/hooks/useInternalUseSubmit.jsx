@@ -9,6 +9,11 @@
 *   • QtyInternalUse — qty yang benar-benar diambil, UOM DASAR
 *   • C_Charge_ID    — MANDATORY, akun/alasan pemakaian (di-suggest dari
 *                       M_Product.C_Charge_ID kalau ada)
+*   • C_CostCenter_ID — OPSIONAL, alokasi pemakaian ke Cost Center. Hanya
+*                       dikirim di payload kalau item.C_CostCenter_ID terisi
+*                       (kalau kosong, field TIDAK disertakan sama sekali).
+*   • Description    — OPSIONAL, keterangan per line (item.Description);
+*                       hanya dikirim kalau tidak kosong setelah di-trim.
 *
 * ⚠️ M_InventoryLine TIDAK punya kolom C_UOM_ID (dikonfirmasi dari struktur
 * tabel) — SEMUA field qty di atas WAJIB dalam UOM dasar produk. Konversi
@@ -182,6 +187,19 @@ export function useInternalUseSubmit({ docTypeId, description, onError }) {
             QtyInternalUse: qtyBase,
             C_Charge_ID:    { id: chargeId },
           };
+
+          // Cost Center OPSIONAL — hanya ditambahkan kalau user memilihnya.
+          if (item.C_CostCenter_ID) {
+            const costCenterId = parseInt(item.C_CostCenter_ID, 10);
+            if (isNaN(costCenterId)) {
+              throw new Error(`Cost Center ID untuk produk "${item.Name}" tidak valid.`);
+            }
+            linePayload.C_CostCenter_ID = { id: costCenterId };
+          }
+
+          // Description OPSIONAL per line — hanya dikirim kalau ada isinya.
+          const lineDescription = (item.Description || '').trim();
+          if (lineDescription) linePayload.Description = lineDescription;
 
           await idempiereApi('/models/m_inventoryline', {
             method: 'POST',

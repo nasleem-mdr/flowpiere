@@ -29,7 +29,7 @@ const fmtQty = (n) => {
 // Dihitung dari Qty SAAT INI (bukan angka statis), jadi tetap akurat kalau
 // user mengubah Qty lewat QtyStepper di bawah — preview ikut update live.
 // ─────────────────────────────────────────────────────────────────────────────
-const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange }) => {
+const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert }) => {
   const lineAmount = item.Qty * (item.Price || 0);
   const hasVendor = !!item.C_BPartner_ID;
 
@@ -50,12 +50,39 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
           }}>{item.Name}</div>
           <div style={{ fontSize: '11px', color: COLOR.textLt }}>
             <span>{item.UomName || item.C_UOM_Name}</span>
-            {onUomChange && <UomSelector item={item} onUomChange={handleUomChange} />}
+            {/* Dropdown UOM hanya bila ada >1 pilihan. Bila hanya 1, nama UOM sudah tampil di <span>
+                di atas — UomSelector akan mencetak ulang teks fallback (mis. "EA") di sebelahnya. */}
+            {onUomChange && item.uomOptions?.length > 1 && <UomSelector item={item} onUomChange={handleUomChange} />}
             </div>
           {isConverted && (
             <div style={{ fontSize: '10px', color: COLOR.vendor, fontWeight: 600, marginTop: '1px' }}>
               ≈ {fmtQty(convertedQty)} {item.BaseUOMName || 'unit dasar'}
             </div>
+          )}
+          {item.isSubstituted && (
+            <div style={{ fontSize: '10px', color: COLOR.vendor, fontWeight: 600, marginTop: '2px' }}>
+              🔄 Pengganti dari {item.OriginalProductName}
+            </div>
+          )}
+          {/* Ganti produk (substitusi) — hanya utk baris hasil import FPB. Link ke baris FPB
+              (sourceRequisitionLineId) TETAP terbawa; beda dgn hapus lalu tambah produk lain. */}
+          {onProductSubstitute && item.sourceRequisitionLineId && item.CategoryID && (
+            <button
+              onClick={() => onProductSubstitute(item, itemKey)}
+              style={{
+                background: 'none', border: 'none', padding: 0, marginTop: '3px', cursor: 'pointer',
+                fontSize: '11px', fontWeight: 600, color: COLOR.primary,
+              }}
+            >{item.isSubstituted ? '🔄 Ganti lagi' : '🔄 Ganti produk'}</button>
+          )}
+          {onProductRevert && item.isSubstituted && item.OriginalProductId && (
+            <button
+              onClick={() => onProductRevert(item, itemKey)}
+              style={{
+                background: 'none', border: 'none', padding: 0, marginTop: '3px', marginLeft: '10px',
+                cursor: 'pointer', fontSize: '11px', fontWeight: 600, color: COLOR.textLt,
+              }}
+            >Kembalikan produk asli</button>
           )}
         </div>
         <button

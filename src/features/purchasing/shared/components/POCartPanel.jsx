@@ -14,7 +14,7 @@ import { formatCurrency } from '@/utils/currency';
 // - added `partnerIcon` / `partnerLabel` / `docLabel` props (same defaults)
 const POCartPanel = ({
   isOpen, onClose,
-  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onClearCart,
+  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert, onClearCart,
   totalItems, totalAmount, summaryRight,
   title = '🧾 Daftar Purchase Order',
   onSubmitDraft, onSubmitComplete, 
@@ -151,6 +151,8 @@ const POCartPanel = ({
                     onUomChange={onUomChange}
                     onVendorClick={onVendorClick}
                     onLineDescriptionChange={onLineDescriptionChange}
+                    onProductSubstitute={onProductSubstitute}
+                    onProductRevert={onProductRevert}
                   />
                 ))}
               </div>

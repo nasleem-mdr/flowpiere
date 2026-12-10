@@ -4,6 +4,10 @@
 * butuh M_Locator_ID (sumber stok, hasil resolve dari useProductStock) dan
 * C_Charge_ID (mandatory di M_InventoryLine), BUKAN vendor/harga.
 *
+* ⚠️ Setiap item juga bisa membawa C_CostCenter_ID + CostCenterName
+* (OPSIONAL, tidak mandatory) — alokasi pemakaian barang ke Cost Center,
+* dikirim ke M_InventoryLine.C_CostCenter_ID saat submit kalau terisi.
+*
 * Key baris = M_Product_ID saja (bukan produk+vendor seperti Purchasing) —
 * asumsinya 1 produk cuma diambil dari 1 locator dalam 1 dokumen Internal
 * Use. Kalau produk yang sama perlu diambil dari 2 locator berbeda dalam 1
@@ -74,6 +78,24 @@ export function useInternalUseCart(initialItems = []) {
       : i));
   }, []);
 
+  // Cost Center OPSIONAL — pass null/undefined untuk mengosongkan lagi.
+  const updateCostCenter = useCallback((productId, costCenter) => {
+    setCart(prev => prev.map(i => i.M_Product_ID === productId
+      ? {
+          ...i,
+          C_CostCenter_ID: costCenter?.C_CostCenter_ID ?? null,
+          CostCenterName:  costCenter?.Name ?? null,
+        }
+      : i));
+  }, []);
+
+  // Description per baris (M_InventoryLine.Description) — OPSIONAL, free text.
+  const updateDescription = useCallback((productId, description) => {
+    setCart(prev => prev.map(i => i.M_Product_ID === productId
+      ? { ...i, Description: description }
+      : i));
+  }, []);
+
   // Ganti UOM entry — Qty TIDAK di-convert ulang otomatis di sini (biar
   // user tidak bingung angkanya berubah sendiri); qty tetap sama, cuma
   // konteks satuannya yang beda. Konversi ke UOM dasar baru dihitung saat
@@ -110,7 +132,7 @@ export function useInternalUseCart(initialItems = []) {
 
   return {
     cart, setCart, addItem, addItems, removeItem, removeItems,
-    updateQty, updateCharge, updateUom, clearCart,
+    updateQty, updateCharge, updateCostCenter, updateDescription, updateUom, clearCart,
     setItemResolving, updateItemWarehouseStock,
     totalItems, totalQty, missingChargeCount,
   };

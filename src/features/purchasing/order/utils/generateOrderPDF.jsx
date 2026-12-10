@@ -50,6 +50,11 @@ const BLUE = [0, 0, 220];
 // produk, sedangkan catatan user dicetak di samping nama produk ("Produk / Catatan").
 const REF_FPB_RE = /^Ref\. FPB Line #\d+$/;
 
+// Jarak atas baris Deskripsi header (C_Order.Description) yang dicetak tepat di
+// bawah item produk terakhir. Antar-item jaraknya 4+4 = 8pt (cellPadding top/bottom
+// baris), jadi 10 di sini membuat jarak ke deskripsi sedikit lebih lebar (4+10 = 14pt).
+const HEADER_DESC_GAP_TOP = 10;
+
 const qtyFmt = new Intl.NumberFormat("en-US");
 const moneyFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -303,26 +308,50 @@ async function buildOrderPDF(orderId, documentNo, orgInfo, options = {}) {
     margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: footerH },
     theme: "plain",
     head: [["No", "Description", "Qty", "Unit", "Price/Unit", "Total"]],
-    body: lines.map((l, idx) => {
-      const prod = cleanIdentifier(l.M_Product_ID?.identifier) || "-";
-      const desc = String(l.Description || "").trim();
+    body: [
+      ...lines.map((l, idx) => {
+        const prod = cleanIdentifier(l.M_Product_ID?.identifier) || "-";
+        const desc = String(l.Description || "").trim();
 
-      // Catatan user → di samping nama produk: "Air Mineral / Aqua".
-      // Penanda "Ref. FPB Line #N" tetap di baris bawah.
-      let descCell = prod;
-      if (desc) {
-        descCell = REF_FPB_RE.test(desc) ? `${prod}\n${desc}` : `${prod} / ${desc}`;
-      }
+        // Catatan user → di samping nama produk: "Air Mineral / Aqua".
+        // Penanda "Ref. FPB Line #N" tetap di baris bawah.
+        let descCell = prod;
+        if (desc) {
+          descCell = REF_FPB_RE.test(desc) ? `${prod}\n${desc}` : `${prod} / ${desc}`;
+        }
 
-      return [
-        idx + 1,
-        descCell,
-        qtyFmt.format(l.QtyEntered ?? 0),
-        l.C_UOM_ID?.identifier || "-",
-        qtyFmt.format(l.PriceEntered ?? 0),
-        qtyFmt.format(l.LineNetAmt ?? 0),
-      ];
-    }),
+        return [
+          idx + 1,
+          descCell,
+          qtyFmt.format(l.QtyEntered ?? 0),
+          l.C_UOM_ID?.identifier || "-",
+          qtyFmt.format(l.PriceEntered ?? 0),
+          qtyFmt.format(l.LineNetAmt ?? 0),
+        ];
+      }),
+      // Deskripsi header (C_Order.Description): satu baris tambahan di kolom
+      // Description, selalu tepat di bawah item produk terakhir (ikut bergeser
+      // sesuai jumlah item, dan pindah halaman bersama tabel bila perlu).
+      // Jarak atasnya sedikit lebih lebar dari jarak antar-item.
+      ...(String(header.Description || "").trim()
+        ? [
+            [
+              "",
+              {
+                content: `Catatan:\n${String(header.Description).trim()}`,
+                styles: {
+                  fontStyle: "italic",
+                  cellPadding: { top: HEADER_DESC_GAP_TOP, bottom: 4, left: 4, right: 4 },
+                },
+              },
+              "",
+              "",
+              "",
+              "",
+            ],
+          ]
+        : []),
+    ],
     styles: {
       font: "courier",
       fontSize: 8,

@@ -6,7 +6,7 @@ import {
 } from '@/utils/styleTokens';
 
 const InternalUseCartSidebar = ({
-  cart, warehouses = [], onRemove, onQtyChange, onChargeClick, onUomChange, onWarehouseChange, onClearCart,
+  cart, warehouses = [], onRemove, onQtyChange, onChargeClick, onCostCenterClick, onCostCenterClear, onDescriptionChange, onUomChange, onWarehouseChange, onClearCart,
   totalItems, totalQty, missingChargeCount, summaryRight,
   title = '📤 Daftar Pengambilan', 
   submitLabelDraft = '✅ DRAFT', submitLabelComplete = '✅ COMPLETE',
@@ -62,6 +62,9 @@ const InternalUseCartSidebar = ({
               onRemove={onRemove}
               onQtyChange={onQtyChange}
               onChargeClick={onChargeClick}
+              onCostCenterClick={onCostCenterClick}
+              onCostCenterClear={onCostCenterClear}
+                onDescriptionChange={onDescriptionChange}
               onUomChange={onUomChange}
               onWarehouseChange={onWarehouseChange}
             />

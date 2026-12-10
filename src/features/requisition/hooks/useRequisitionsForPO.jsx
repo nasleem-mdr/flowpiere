@@ -15,8 +15,12 @@
 *   kembali. Mau Draft ikut dihitung? Tambahkan 'DR' ke konstanta di bawah.
 * - Perbandingan dilakukan dalam UOM entered FPB (QtyEntered), bukan base,
 *   supaya tetap valid kalau baris PO memakai produk pengganti.
-* - LEGACY: baris FPB lama yang sudah punya C_OrderLine_ID native tapi belum
-*   punya link custom sama sekali dianggap sudah lunas (data sebelum migrasi).
+* - Field native M_RequisitionLine.C_OrderLine_ID tetap diisi saat PO complete,
+*   tapi cuma informasi — TIDAK dipakai utk menghitung sisa.
+* - LEGACY: baris FPB lama yang punya C_OrderLine_ID native tapi TIDAK punya
+*   satu pun C_OrderLine ter-link (status apa pun) dianggap sudah lunas (data
+*   sebelum migrasi). PO yang di-void tetap meninggalkan baris ter-link, jadi
+*   tidak salah dianggap legacy.
 *
 * ── SUBSTITUSI PRODUK ──────────────────────────────────────────────────────
 * Kalau produk di FPB kosong/habis saat bikin PO, user bisa menggantinya dengan
@@ -69,11 +73,16 @@ async function fetchAllPages(path) {
 
 // Ambil baris PO (C_OrderLine) yang ter-link ke baris-baris FPB, lalu saring
 // hanya yang PO-nya berstatus COUNTED_ORDER_STATUSES.
-// Return: Map<String(M_RequisitionLine_ID), [{ uomId, qtyEntered, qtyOrdered }]>
+// Return: {
+//   counted:   Map<String(M_RequisitionLine_ID), [{ uomId, qtyEntered, qtyOrdered }]>,
+//   linkedAny: Set<String(M_RequisitionLine_ID)>   // ada baris PO ter-link, status APA PUN
+// }
 async function fetchOrderedByReqLine(reqLineIds) {
   const map = new Map();
+  const linkedAny = new Set();
+  const result = { counted: map, linkedAny };
   const ids = [...new Set(reqLineIds)].filter(Boolean);
-  if (ids.length === 0) return map;
+  if (ids.length === 0) return result;
 
   const rowChunks = await Promise.all(chunk(ids, 25).map(part => {
     const filter = part.map(id => `M_RequisitionLine_ID eq ${id}`).join(' or ');
@@ -84,7 +93,8 @@ async function fetchOrderedByReqLine(reqLineIds) {
     );
   }));
   const rows = rowChunks.flat();
-  if (rows.length === 0) return map;
+  if (rows.length === 0) return result;
+  rows.forEach(r => linkedAny.add(String(fkId(r.M_RequisitionLine_ID))));
 
   const orderIds = [...new Set(rows.map(r => fkId(r.C_Order_ID)).filter(Boolean))];
   const orderChunks = await Promise.all(chunk(orderIds, 25).map(part => {
@@ -107,11 +117,12 @@ async function fetchOrderedByReqLine(reqLineIds) {
       qtyOrdered: parseFloat(r.QtyOrdered ?? 0),
     });
   });
-  return map;
+  return result;
 }
 
 // Hitung sisa 1 baris FPB. `line` = { Qty (base), QtyEntered (boleh null), C_UOM_ID, legacyOrdered }.
-function computeOutstanding(line, orderedRows) {
+// hasAnyLink = ada C_OrderLine ter-link ke baris FPB ini (status apa pun).
+function computeOutstanding(line, orderedRows, hasAnyLink = false) {
   const reqEntered = line.QtyEntered ?? line.Qty;
   const reqRate    = reqEntered > 0 ? line.Qty / reqEntered : 1;   // base per 1 unit entered
 
@@ -122,7 +133,7 @@ function computeOutstanding(line, orderedRows) {
   }, 0);
 
   // Legacy: sudah ditandai lewat field native, belum ada link custom sama sekali.
-  if (line.legacyOrdered && orderedRows.length === 0) {
+  if (line.legacyOrdered && !hasAnyLink) {
     return { reqEntered, reqRate, orderedEntered: reqEntered, outstandingEntered: 0, outstandingBase: 0 };
   }
 
@@ -223,9 +234,9 @@ export function useRequisitionsForPO() {
         }));
 
         // 2) satu kali ambil semua baris PO yang ter-link ke baris-baris FPB tsb
-        let orderedMap = null;
+        let ordered = null;
         try {
-          orderedMap = await fetchOrderedByReqLine(
+          ordered = await fetchOrderedByReqLine(
             withLines.flatMap(x => x.lines.map(l => l.M_RequisitionLine_ID))
           );
         } catch (err) {
@@ -236,10 +247,11 @@ export function useRequisitionsForPO() {
         //    FPB tetap ditampilkan (OpenLineCount null) — jangan sembunyikan diam².
         list = withLines
           .map(({ req, lines, ok }) => {
-            if (!ok || !orderedMap) return { ...req, OpenLineCount: null, _queryOk: false };
-            const openCount = lines.filter(l =>
-              computeOutstanding(l, orderedMap.get(String(l.M_RequisitionLine_ID)) || []).outstandingEntered > 0
-            ).length;
+            if (!ok || !ordered) return { ...req, OpenLineCount: null, _queryOk: false };
+            const openCount = lines.filter(l => {
+              const k = String(l.M_RequisitionLine_ID);
+              return computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k)).outstandingEntered > 0;
+            }).length;
             return { ...req, OpenLineCount: openCount, _queryOk: true };
           })
           .filter(r => !r._queryOk || r.OpenLineCount > 0);
@@ -294,11 +306,12 @@ export function useRequisitionsForPO() {
       const allLines = records.map(l => parseReqLine(l, hasQtyEntered));
 
       // Sisa per baris = Qty FPB − Σ qty baris PO yang ter-link (lihat header file).
-      const orderedMap = await fetchOrderedByReqLine(allLines.map(l => l.M_RequisitionLine_ID));
+      const ordered = await fetchOrderedByReqLine(allLines.map(l => l.M_RequisitionLine_ID));
 
       const openLinesRaw = allLines
         .map(l => {
-          const o = computeOutstanding(l, orderedMap.get(String(l.M_RequisitionLine_ID)) || []);
+          const k = String(l.M_RequisitionLine_ID);
+          const o = computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k));
           return {
             ...l,
             // Qty/QtyEntered = SISA yang akan diimport (modal & cart memakai ini).

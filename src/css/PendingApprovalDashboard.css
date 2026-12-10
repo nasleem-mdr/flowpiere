@@ -1,0 +1,67 @@
+.pad-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 16px;
+}
+.pad-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+.pad-title { margin: 0; font-size: 16px; font-weight: 600; color: #1f2937; }
+.pad-sub   { margin: 2px 0 0; font-size: 12px; color: #6b7280; }
+.pad-actions { display: flex; align-items: center; gap: 8px; }
+
+.pad-seg {
+    display: inline-flex;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    overflow: hidden;
+}
+.pad-seg button {
+    border: 0;
+    background: #fff;
+    color: #374151;
+    font-size: 12px;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+.pad-seg button.active { background: #2563eb; color: #fff; }
+
+.pad-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #374151;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.pad-btn:disabled { opacity: 0.5; cursor: default; }
+
+.pad-error { color: #dc2626; font-size: 14px; margin: 0 0 8px; }
+
+.pad-scroll { overflow-x: auto; }
+.pad-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pad-table th {
+    text-align: left;
+    font-weight: 500;
+    color: #4b5563;
+    padding: 8px 16px 8px 0;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+}
+.pad-table td {
+    padding: 8px 16px 8px 0;
+    border-bottom: 1px solid #f3f4f6;
+    white-space: nowrap;
+}
+.pad-table th:last-child,
+.pad-table td:last-child { padding-right: 0; }
+.pad-table tr.clickable { cursor: pointer; }
+.pad-table tr.clickable:hover { background: #f9fafb; }
+.pad-empty { text-align: center; color: #6b7280; padding: 24px 0 !important; }

@@ -20,7 +20,20 @@ import { useState, useCallback, useMemo } from 'react';
 // vendorGroups (dihitung via useMemo) adalah representasi "PO yang akan
 // terbentuk saat submit" — satu grup = satu C_Order yang akan dibuat.
 // ─────────────────────────────────────────────────────────────────────────────
-export const lineKey = (item) => `${item.M_Product_ID}_${item.C_BPartner_ID || 'none'}_${item.C_UOM_ID || 'nouom'}`;
+//
+// ── cartKey: BARIS TIDAK DIGABUNG ───────────────────────────────────────────
+// Item yang membawa `cartKey` (hasil "Pisah jadi item terpisah" di
+// RequisitionToPOImportModal, atau baris PO ganda saat edit) memakai cartKey itu
+// sebagai key-nya, jadi TIDAK pernah ter-merge dengan baris lain — termasuk
+// dengan penambahan manual produk yang sama. Item tanpa cartKey (manual, scan
+// barcode, import tanpa split) tetap memakai key produk+vendor+UOM seperti
+// biasa, jadi tetap digabung dan qty-nya bertambah.
+export const lineKey = (item) =>
+  item.cartKey ?? `${item.M_Product_ID}_${item.C_BPartner_ID || 'none'}_${item.C_UOM_ID || 'nouom'}`;
+
+const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function usePOCart(initialItems = []) {
   const [cart, setCart] = useState(initialItems);
@@ -126,6 +139,19 @@ export function usePOCart(initialItems = []) {
     });
   }, []);
   
+  // Ganti PRODUK sebuah baris (substitusi) TANPA menghapus baris — semua field
+  // lain (sourceRequisitionLineId, sourceRequisitionId, Qty, vendor, catatan,
+  // posisi di cart) tetap terbawa, jadi link ke baris FPB tidak hilang.
+  // Karena M_Product_ID bagian dari lineKey, baris diberi cartKey (kalau belum
+  // punya) supaya key-nya tidak berubah-ubah & tidak ter-merge dengan baris
+  // lain yang kebetulan produknya sama — merge akan menghilangkan salah satu
+  // link FPB.
+  const updateProduct = useCallback((key, patch) => {
+    setCart(prev => prev.map(i =>
+      lineKey(i) === key ? { ...i, ...patch, cartKey: i.cartKey ?? `sub-${uid()}` } : i
+    ));
+  }, []);
+
   const clearCart = useCallback(() => setCart([]), []);
 
   const totalItems  = useMemo(() => cart.length, [cart]);
@@ -153,7 +179,7 @@ export function usePOCart(initialItems = []) {
 
   return {
     cart, setCart, addItem, addItems, removeItem,
-    updateQty, updatePrice, updateVendor, updateUom, updateDescription, clearCart,
+    updateQty, updatePrice, updateVendor, updateUom, updateProduct, updateDescription, clearCart,
     totalItems, totalAmount, vendorGroups,
   };
 }
