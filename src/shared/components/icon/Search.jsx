@@ -1,6 +1,6 @@
 
 export const SearchIcon = ({ 
-  size = 48, 
+  size = 24, 
   color1 = "#64B5F6", // Warna ketiak / kaca pembesar bagian dalam
   color2 = "#37474F", // Warna gagang / detail bingkai
   ...props 

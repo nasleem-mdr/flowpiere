@@ -6,10 +6,7 @@ import { idempiereApi } from '@/api/idempiereApi';
 import useBusinessPartnerDetailSubmit, { parseIdempiereError } from '@/features/master/partner/hooks/useBusinessPartnerDetailSubmit';
 import SuccessModal from '@/features/master/product/components/SuccessModal';
 import ConfirmModal from '@/features/master/product/components/ConfirmModal';
-// CSS dipakai bareng dengan ProductDetail — classname-nya generik
-// (card-container, detail-grid, modern-table, dst), bukan spesifik Product,
-// jadi sengaja dipakai ulang biar tampilan konsisten antar halaman master
-// data. Kalau nanti mau dirapikan, tinggal pindah ke @/css/MasterDetail.css.
+import { ArrowLeftIcon, VerifyIcon, SaveIcon, TrashIcon } from '@/shared/components/icon';
 import '@/css/PartnerDetail.css';
 import '@/css/MasterDetail.css';
 
@@ -434,13 +431,13 @@ function BusinessPartnerDetail() {
     return (
         <div className="card-container">
             <div className="detail-topbar">
-                <button onClick={() => navigate(-1)} className="btn-back">← Back to List</button>
+                <button onClick={() => navigate(-1)} className="btn-back"><ArrowLeftIcon /> Back to List</button>
                 <span className="product-id-badge">{isNew ? "Business Partner Baru" : `BP ID: ${id}`}</span>
                 {isNew ? (
                     <div className="topbar-actions">
                         <button className="btn btn-ghost" onClick={() => navigate(-1)} disabled={isSaving}>Batal</button>
                         <button className="btn btn-primary" onClick={handleSaveAll} disabled={isSaving}>
-                            {isSaving ? "Menyimpan..." : "💾 Buat Business Partner"}
+                            {isSaving ? "Menyimpan..." : <><SaveIcon /> Buat Business Partner</>}
                         </button>
                     </div>
                 ) : !isEditing ? (
@@ -449,7 +446,7 @@ function BusinessPartnerDetail() {
                     <div className="topbar-actions">
                         <button className="btn btn-ghost" onClick={handleCancelEdit} disabled={isSaving}>Batal</button>
                         <button className="btn btn-primary" onClick={handleSaveAll} disabled={isSaving}>
-                            {isSaving ? "Menyimpan..." : "💾 Simpan"}
+                            {isSaving ? "Menyimpan..." : <><SaveIcon /> Simpan</>}
                         </button>
                     </div>
                 )}
@@ -517,7 +514,7 @@ function BusinessPartnerDetail() {
                                             onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
                                         />
                                     ) : (
-                                        <span>{bpartner[key] === true || bpartner[key] === "Y" ? '✅' : '—'}</span>
+                                        <span>{bpartner[key] === true || bpartner[key] === "Y" ? <VerifyIcon /> : '—'}</span>
                                     )}
                                     <span>{label}</span>
                                 </label>
@@ -721,7 +718,7 @@ function BusinessPartnerDetail() {
                                                             <input type="checkbox" checked={line.IsRemitTo} onChange={(e) => handleLocationLineChange(line, "IsRemitTo", e.target.checked)} />
                                                         </td>
                                                         <td className="row-actions">
-                                                            <button className="icon-btn icon-btn-delete" title="Hapus alamat" onClick={() => handleDeleteLocationLine(line)}>🗑️</button>
+                                                            <button className="icon-btn icon-btn-delete" title="Hapus alamat" onClick={() => handleDeleteLocationLine(line)}><TrashIcon /></button>
                                                         </td>
                                                     </>
                                                 ) : (
@@ -733,10 +730,10 @@ function BusinessPartnerDetail() {
                                                         <td>{line.City || '-'}</td>
                                                         <td>{line.Postal || '-'}</td>
                                                         <td>{line.CountryLabel}</td>
-                                                        <td style={{ textAlign: 'center' }}>{line.IsBillTo ? '✅' : '—'}</td>
-                                                        <td style={{ textAlign: 'center' }}>{line.IsShipTo ? '✅' : '—'}</td>
-                                                        <td style={{ textAlign: 'center' }}>{line.IsPayFrom ? '✅' : '—'}</td>
-                                                        <td style={{ textAlign: 'center' }}>{line.IsRemitTo ? '✅' : '—'}</td>
+                                                        <td style={{ textAlign: 'center' }}>{line.IsBillTo ? <VerifyIcon /> : '—'}</td>
+                                                        <td style={{ textAlign: 'center' }}>{line.IsShipTo ? <VerifyIcon /> : '—'}</td>
+                                                        <td style={{ textAlign: 'center' }}>{line.IsPayFrom ? <VerifyIcon /> : '—'}</td>
+                                                        <td style={{ textAlign: 'center' }}>{line.IsRemitTo ? <VerifyIcon /> : '—'}</td>
                                                     </>
                                                 )}
                                             </tr>

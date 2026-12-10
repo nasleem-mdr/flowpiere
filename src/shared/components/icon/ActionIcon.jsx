@@ -102,3 +102,120 @@ export const WorkflowIcon = ({ size = 16, ...props }) => (
   </svg>
 );
 
+import React from 'react';
+
+/**
+ * Ikon aksi (pengganti emoji 🗑️ ✅ ← 💾).
+ * - Ukuran default 1em, jadi otomatis mengikuti font-size teks/tombol di sekitarnya.
+ * - Warna mengikuti `color` CSS induk (currentColor), kecuali CheckIcon yang default hijau.
+ * - Dekoratif (aria-hidden): beri `title` / aria-label pada tombol pembungkusnya.
+ */
+const baseProps = (size, className, style) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 24 24',
+  className,
+  style: { display: 'inline-block', verticalAlign: '-0.125em', flexShrink: 0, ...style },
+  'aria-hidden': true,
+  focusable: 'false',
+});
+
+const strokeProps = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+};
+
+/** 🗑️ Hapus */
+export function TrashIcon({ size = '1em', className, style }) {
+  return (
+    <svg {...baseProps(size, className, style)} {...strokeProps}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </svg>
+  );
+}
+
+/** ✅ Ya / aktif (kotak hijau dengan centang putih; ganti warna lewat prop `color`) */
+export function VerifyIcon({ size = '1em', color = '#2e7d32', className, style }) {
+  return (
+    <svg {...baseProps(size, className, style)}>
+      <rect x="2" y="2" width="20" height="20" rx="5" fill={color} />
+      <path
+        d="M7 12.5l3.2 3.2L17 8.8"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** ← Kembali */
+export function ArrowLeftIcon({ size = '1em', className, style }) {
+  return (
+    <svg {...baseProps(size, className, style)} {...strokeProps}>
+      <path d="M19 12H5" />
+      <path d="M12 19l-7-7 7-7" />
+    </svg>
+  );
+}
+
+/** 💾 Simpan */
+export function SaveIcon({ size = '1em', className, style }) {
+  return (
+    <svg {...baseProps(size, className, style)} {...strokeProps}>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <path d="M17 21v-8H7v8" />
+      <path d="M7 3v5h8" />
+    </svg>
+  );
+}
+export const WarningIcon = ({
+  size = 24,
+  color = '#F59E0B',
+  fillOpacity = 0.15,
+  strokeWidth = 2,
+  className = '',
+  ...props
+}) => {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+      {...props}
+    >
+      <path
+        d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+        fill={color}
+        fillOpacity={fillOpacity}
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <line
+        x1="12"
+        y1="9"
+        x2="12"
+        y2="13"
+        stroke={color}
+        strokeWidth={strokeWidth + 0.2}
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="17" r="1.2" fill={color} />
+    </svg>
+  );
+};

@@ -26,8 +26,18 @@ import useUOMConversionSubmit, {
 import SuccessModal from '@/features/master/product/components/SuccessModal';
 import ConfirmModal from '@/features/master/product/components/ConfirmModal';
 import SearchSelectModal from '@/features/master/product/components/SearchSelectModal';
+import {
+    ArrowLeftIcon,
+    CheckIcon,
+    EditIcon,
+    SaveIcon,
+    SearchIcon,
+    TrashIcon,
+    WarningIcon,
+} from '@/shared/components/icon';
 import '@/css/ProductDetail.css';
 import '@/css/MasterDetail.css';
+import '@/css/ProductDetailInline.css';
 
 // ─── Opsi RoundingType ────────────────────────────────────────────────────
 // Value pakai ANGKA MURNI (bukan string) karena dipakai langsung untuk
@@ -1094,22 +1104,22 @@ function ProductDetail() {
     return (
         <div className="card-container">
             <div className="detail-topbar">
-                <button onClick={() => navigate(-1)} className="btn btn-secondary">← Back to List</button>
+                <button onClick={() => navigate(-1)} className="btn btn-secondary"><ArrowLeftIcon /> Back to List</button>
                 <span className="product-id-badge">{isNew ? "Produk Baru" : `Product ID: ${id}`}</span>
                 {isNew ? (
                     <div className="topbar-actions">
                         <button className="btn btn-ghost" onClick={() => navigate(-1)} disabled={isSaving}>Batal</button>
                         <button className="btn btn-primary" onClick={handleSaveAll} disabled={isSaving}>
-                            {isSaving ? "Menyimpan..." : "💾 Save Product"}
+                            {isSaving ? "Menyimpan..." : <><SaveIcon /> Save Product</>}
                         </button>
                     </div>
                 ) : !isEditing ? (
-                    <button className="btn btn-secondary" onClick={() => setIsEditing(true)}>✏ Edit</button>
+                    <button className="btn btn-secondary" onClick={() => setIsEditing(true)}><EditIcon /> Edit</button>
                 ) : (
                     <div className="topbar-actions">
                         <button className="btn btn-ghost" onClick={handleCancelEdit} disabled={isSaving}>Batal</button>
                         <button className="btn btn-primary" onClick={handleSaveAll} disabled={isSaving}>
-                            {isSaving ? "Menyimpan..." : "💾 Simpan"}
+                            {isSaving ? "Menyimpan..." : <><SaveIcon /> Simpan</>}
                         </button>
                     </div>
                 )}
@@ -1151,32 +1161,17 @@ function ProductDetail() {
                                 ) : productImages.length === 0 ? (
                                     <p className="empty-note">Belum ada gambar.</p>
                                 ) : (
-                                    <div
-                                        className="product-image-gallery"
-                                        style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}
-                                    >
+                                    <div className="product-image-gallery">
                                         {productImages.map((img) => (
-                                            <div
-                                                key={img.name}
-                                                className="product-image-thumb"
-                                                style={{ width: '100px', height: '100px' }}
-                                            >
-                                                <img
-                                                    src={img.url}
-                                                    alt={img.name}
-                                                    style={{
-                                                        width: '100px', height: '100px',
-                                                        objectFit: 'cover', borderRadius: '6px',
-                                                        border: '1px solid #ddd',
-                                                    }}
-                                                />
+                                            <div key={img.name} className="product-image-thumb">
+                                                <img src={img.url} alt={img.name} />
                                             </div>
                                         ))}
                                     </div>
                                 )}
 
                                 {isEditing && (
-                                    <div className="inline-add-box" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                    <div className="inline-add-box pd-image-upload">
                                         <input
                                             type="file"
                                             accept="image/*"
@@ -1192,7 +1187,7 @@ function ProductDetail() {
                                                 onClick={handleDeleteAllImages}
                                                 disabled={isDeletingImages}
                                             >
-                                                {isDeletingImages ? "Menghapus..." : "🗑️ Hapus Semua Gambar"}
+                                                {isDeletingImages ? "Menghapus..." : <><TrashIcon /> Hapus Semua Gambar</>}
                                             </button>
                                         )}
                                     </div>
@@ -1235,7 +1230,7 @@ function ProductDetail() {
                                             {form.C_UOM_ID && baseUomName
                                                 ? <span>{baseUomName}</span>
                                                 : <span className="ssm-trigger-placeholder">-- Pilih UOM --</span>}
-                                            <span aria-hidden="true">🔍</span>
+                                            <SearchIcon size='12' />
                                         </button>
                                     ) : <p>{getLabel(product.C_UOM_ID)}</p>}
                                 </div>
@@ -1383,9 +1378,9 @@ function ProductDetail() {
                 {/* Hanya tampil kalau IsBOM dicentang. Seperti Vendor Pricing, semua
                     perubahan di sini murni state lokal sampai tombol Simpan diklik. */}
                 {form.IsBOM && (
-                    <div className="detail-section" style={{ gridColumn: '1 / -1' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                            <h3 style={{ margin: 0 }}>Bill of Materials</h3>
+                    <div className="detail-section pd-section-full">
+                        <div className="pd-bom-title-row">
+                            <h3>Bill of Materials</h3>
                             <button
                                 type="button"
                                 className="btn btn-secondary"
@@ -1393,7 +1388,7 @@ function ProductDetail() {
                                 disabled={isVerifyingBom || isNew || !id}
                                 title="Jalankan AD_Process Verify BOM Structure (org.compiere.process.BOMVerify) di server — perlu dijalankan setelah komponen BOM/Phantom diubah supaya explosion BOM berjalan konsisten"
                             >
-                                {isVerifyingBom ? "Memverifikasi..." : "🔍 Verify BOM Structure"}
+                                {isVerifyingBom ? "Memverifikasi..." : <><SearchIcon size='12' /> Verify BOM Structure</>}
                             </button>
                         </div>
 
@@ -1440,19 +1435,19 @@ function ProductDetail() {
                                     </div>
                                 </div>
 
-                                <h4 style={{ margin: '16px 0 8px' }}>Komponen (PP_Product_BOMLine)</h4>
+                                <h4 className="pd-bom-subtitle">Komponen (PP_Product_BOMLine)</h4>
                                 {bomLines.length === 0 ? (
                                     <p className="empty-note">Belum ada komponen BOM.</p>
                                 ) : (
                                     <table className="modern-table">
                                         <thead>
                                             <tr>
-                                                <th style={{ width: '70px' }}>Line</th>
+                                                <th className="pd-col-line">Line</th>
                                                 <th>Komponen</th>
-                                                <th style={{ textAlign: 'right' }}>Qty BOM</th>
+                                                <th className="pd-text-right">Qty BOM</th>
                                                 <th>UOM</th>
                                                 <th>Tipe</th>
-                                                {isEditing && <th style={{ width: '60px' }}></th>}
+                                                {isEditing && <th className="pd-col-actions"></th>}
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1464,7 +1459,7 @@ function ProductDetail() {
                                                             <>
                                                                 <td>
                                                                     <input
-                                                                        type="number" style={{ width: '60px' }}
+                                                                        type="number" className="pd-input-60"
                                                                         value={line.Line ?? ""}
                                                                         onChange={(e) => handleBomLineChange(line, "Line", e.target.value)}
                                                                     />
@@ -1472,7 +1467,7 @@ function ProductDetail() {
                                                                 <td>{getLabel(line.M_Product_ID)}</td>
                                                                 <td>
                                                                     <input
-                                                                        type="number" step="0.0001" style={{ textAlign: 'right', width: '100px' }}
+                                                                        type="number" step="0.0001" className="pd-input-num-100"
                                                                         value={line.QtyBOM ?? 0}
                                                                         onChange={(e) => handleBomLineChange(line, "QtyBOM", e.target.value)}
                                                                     />
@@ -1487,14 +1482,14 @@ function ProductDetail() {
                                                                     </select>
                                                                 </td>
                                                                 <td className="row-actions">
-                                                                    <button className="icon-btn icon-btn-delete" title="Hapus komponen" onClick={() => handleDeleteBomLine(line)}>🗑️</button>
+                                                                    <button className="icon-btn icon-btn-delete" title="Hapus komponen" onClick={() => handleDeleteBomLine(line)}><TrashIcon /></button>
                                                                 </td>
                                                             </>
                                                         ) : (
                                                             <>
                                                                 <td>{line.Line}</td>
                                                                 <td>{getLabel(line.M_Product_ID)}</td>
-                                                                <td style={{ textAlign: 'right' }}>{line.QtyBOM ?? 0}</td>
+                                                                <td className="pd-text-right">{line.QtyBOM ?? 0}</td>
                                                                 <td>{getLabel(line.C_UOM_ID)}</td>
                                                                 <td>
                                                                     {COMPONENT_TYPE_OPTIONS.find((o) => o.value === getId(line.ComponentType))?.label
@@ -1520,15 +1515,12 @@ function ProductDetail() {
                                         />
                                         {bomSearching && <span className="muted-note"> Mencari...</span>}
                                         {filteredBomResults.length > 0 && (
-                                            <div style={{
-                                                border: '1px solid #ddd', borderRadius: '6px', background: '#fff',
-                                                marginTop: '4px', maxHeight: '200px', overflowY: 'auto',
-                                            }}>
+                                            <div className="pd-bom-results">
                                                 {filteredBomResults.map((p, idx) => (
                                                     <div
                                                         key={getId(p) ?? `bomsr-${idx}`}
+                                                        className="pd-bom-result-item"
                                                         onClick={() => handleAddBomLine(p)}
-                                                        style={{ padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #eee' }}
                                                     >
                                                         {p.Value} — {p.Name} <span className="muted-note">({getLabel(p.C_UOM_ID)})</span>
                                                     </div>
@@ -1545,7 +1537,7 @@ function ProductDetail() {
                 {/* SECTION 3B: UOM CONVERSION (C_UOM_Conversion) */}
                 {/* "1 <UOM konversi> = X <UOM dasar>". MultiplyRate dihitung otomatis
                     (1 / X) dan hanya ditampilkan; murni state lokal sampai Simpan. */}
-                <div className="detail-section" style={{ gridColumn: '1 / -1' }}>
+                <div className="detail-section pd-section-full">
                     <h3>UOM Conversion</h3>
 
                     {isLoadingUomLines ? (
@@ -1557,9 +1549,9 @@ function ProductDetail() {
                             <thead>
                                 <tr>
                                     <th>UOM Konversi</th>
-                                    <th style={{ textAlign: 'right' }}>Isi per 1 UOM Konversi (dalam {baseUomLabel})</th>
-                                    <th style={{ textAlign: 'right' }}>Multiply Rate</th>
-                                    {isEditing && <th style={{ width: '60px' }}></th>}
+                                    <th className="pd-text-right">Isi per 1 UOM Konversi (dalam {baseUomLabel})</th>
+                                    <th className="pd-text-right">Multiply Rate</th>
+                                    {isEditing && <th className="pd-col-actions"></th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -1571,24 +1563,24 @@ function ProductDetail() {
                                             <td>{toLabel}</td>
                                             {isEditing ? (
                                                 <>
-                                                    <td style={{ textAlign: 'right' }}>
+                                                    <td className="pd-text-right">
                                                         <span className="muted-note">1 {toLabel} = </span>
                                                         <input
-                                                            type="number" step="0.0001" min="0" style={{ textAlign: 'right', width: '110px' }}
+                                                            type="number" step="0.0001" min="0" className="pd-input-num-110"
                                                             value={line.DivideRate ?? ""}
                                                             onChange={(e) => handleUomLineChange(line, "DivideRate", e.target.value)}
                                                         />
                                                         <span className="muted-note"> {baseUomLabel}</span>
                                                     </td>
-                                                    <td style={{ textAlign: 'right' }}>{calcMultiplyRate(line.DivideRate) ?? "-"}</td>
+                                                    <td className="pd-text-right">{calcMultiplyRate(line.DivideRate) ?? "-"}</td>
                                                     <td className="row-actions">
-                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeleteUomLine(line)}>🗑️</button>
+                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeleteUomLine(line)}><TrashIcon /></button>
                                                     </td>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <td style={{ textAlign: 'right' }}>1 {toLabel} = {line.DivideRate || "-"} {baseUomLabel}</td>
-                                                    <td style={{ textAlign: 'right' }}>{calcMultiplyRate(line.DivideRate) ?? "-"}</td>
+                                                    <td className="pd-text-right">1 {toLabel} = {line.DivideRate || "-"} {baseUomLabel}</td>
+                                                    <td className="pd-text-right">{calcMultiplyRate(line.DivideRate) ?? "-"}</td>
                                                 </>
                                             )}
                                         </tr>
@@ -1608,19 +1600,19 @@ function ProductDetail() {
                                 onClick={() => setShowUomTargetPicker(true)}
                             >
                                 <span className="ssm-trigger-placeholder">+ Tambah UOM Konversi...</span>
-                                <span aria-hidden="true">🔍</span>
+                                <SearchIcon size='12' />
                             </button>
                         </div>
                     )}
                 </div>
 
                 {/* SECTION 4: VENDOR PRICING (M_BPartnerProduct) */}
-                <div className="detail-section" style={{ gridColumn: '1 / -1' }}>
+                <div className="detail-section pd-section-full">
                     <h3>Vendor Pricing</h3>
 
                     {vendorLines.length > 0 && !vendorLines.some((l) => isYes(l.IsCurrentVendor)) && (
-                        <p className="muted-note" style={{ color: '#b45309' }}>
-                            ⚠️ Belum ada vendor yang ditandai Current — produk ini tidak akan muncul di pencarian Requisition/Purchasing.
+                        <p className="muted-note pd-warn-note">
+                            <WarningIcon /> Belum ada vendor yang ditandai Current — produk ini tidak akan muncul di pencarian Requisition/Purchasing.
                         </p>
                     )}
 
@@ -1633,11 +1625,11 @@ function ProductDetail() {
                             <thead>
                                 <tr>
                                     <th>Vendor</th>
-                                    <th style={{ textAlign: 'center', width: '70px' }}>Current</th>
+                                    <th className="pd-col-current">Current</th>
                                     <th>Vendor Product No</th>
-                                    <th style={{ textAlign: 'right' }}>Price List (Vendor)</th>
-                                    <th style={{ textAlign: 'right' }}>Price Last PO</th>
-                                    {isEditing && <th style={{ width: '60px' }}></th>}
+                                    <th className="pd-text-right">Price List (Vendor)</th>
+                                    <th className="pd-text-right">Price Last PO</th>
+                                    {isEditing && <th className="pd-col-actions"></th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -1646,7 +1638,7 @@ function ProductDetail() {
                                     return (
                                         <tr key={key}>
                                             <td>{getLabel(line.C_BPartner_ID)}</td>
-                                            <td style={{ textAlign: 'center' }}>
+                                            <td className="pd-text-center">
                                                 {isEditing ? (
                                                     <input
                                                         type="radio"
@@ -1655,7 +1647,7 @@ function ProductDetail() {
                                                         checked={isYes(line.IsCurrentVendor)}
                                                         onChange={() => handleSetCurrentVendor(line)}
                                                     />
-                                                ) : (isYes(line.IsCurrentVendor) ? "✓" : "")}
+                                                ) : (isYes(line.IsCurrentVendor) ? <CheckIcon /> : "")}
                                             </td>
                                             {isEditing ? (
                                                 <>
@@ -1667,27 +1659,27 @@ function ProductDetail() {
                                                     </td>
                                                     <td>
                                                         <input
-                                                            type="number" step="0.01" style={{ textAlign: 'right', width: '100px' }}
+                                                            type="number" step="0.01" className="pd-input-num-100"
                                                             value={line.PriceList ?? 0}
                                                             onChange={(e) => handleVendorLineChange(line, "PriceList", e.target.value)}
                                                         />
                                                     </td>
                                                     <td>
                                                         <input
-                                                            type="number" step="0.01" style={{ textAlign: 'right', width: '100px' }}
+                                                            type="number" step="0.01" className="pd-input-num-100"
                                                             value={line.PriceLastPO ?? 0}
                                                             onChange={(e) => handleVendorLineChange(line, "PriceLastPO", e.target.value)}
                                                         />
                                                     </td>
                                                     <td className="row-actions">
-                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeleteVendorLine(line)}>🗑️</button>
+                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeleteVendorLine(line)}><TrashIcon /></button>
                                                     </td>
                                                 </>
                                             ) : (
                                                 <>
                                                     <td>{line.VendorProductNo || "-"}</td>
-                                                    <td style={{ textAlign: 'right' }}>{line.PriceList ?? 0}</td>
-                                                    <td style={{ textAlign: 'right' }}>{line.PriceLastPO ?? 0}</td>
+                                                    <td className="pd-text-right">{line.PriceList ?? 0}</td>
+                                                    <td className="pd-text-right">{line.PriceLastPO ?? 0}</td>
                                                 </>
                                             )}
                                         </tr>
@@ -1705,14 +1697,14 @@ function ProductDetail() {
                                 onClick={() => setShowVendorPicker(true)}
                             >
                                 <span className="ssm-trigger-placeholder">+ Tambah Vendor...</span>
-                                <span aria-hidden="true">🔍</span>
+                                <SearchIcon size='12' />
                             </button>
                         </div>
                     )}
                 </div>
 
                 {/* SECTION 5: SALES PRICE (M_ProductPrice) */}
-                <div className="detail-section" style={{ gridColumn: '1 / -1' }}>
+                <div className="detail-section pd-section-full">
                     <h3>Price List</h3>
 
                     {isLoadingPriceLines ? (
@@ -1724,10 +1716,10 @@ function ProductDetail() {
                             <thead>
                                 <tr>
                                     <th>Price List Version</th>
-                                    <th style={{ textAlign: 'right' }}>Price List</th>
-                                    <th style={{ textAlign: 'right' }}>Price Std (Jual)</th>
-                                    <th style={{ textAlign: 'right' }}>Price Limit</th>
-                                    {isEditing && <th style={{ width: '60px' }}></th>}
+                                    <th className="pd-text-right">Price List</th>
+                                    <th className="pd-text-right">Price Std (Jual)</th>
+                                    <th className="pd-text-right">Price Limit</th>
+                                    {isEditing && <th className="pd-col-actions"></th>}
                                 </tr>
                             </thead>
                             <tbody>
@@ -1740,34 +1732,34 @@ function ProductDetail() {
                                                 <>
                                                     <td>
                                                         <input
-                                                            type="number" step="0.01" style={{ textAlign: 'right', width: '90px' }}
+                                                            type="number" step="0.01" className="pd-input-num-90"
                                                             value={line.PriceList ?? 0}
                                                             onChange={(e) => handlePriceLineChange(line, "PriceList", e.target.value)}
                                                         />
                                                     </td>
                                                     <td>
                                                         <input
-                                                            type="number" step="0.01" style={{ textAlign: 'right', width: '90px' }}
+                                                            type="number" step="0.01" className="pd-input-num-90"
                                                             value={line.PriceStd ?? 0}
                                                             onChange={(e) => handlePriceLineChange(line, "PriceStd", e.target.value)}
                                                         />
                                                     </td>
                                                     <td>
                                                         <input
-                                                            type="number" step="0.01" style={{ textAlign: 'right', width: '90px' }}
+                                                            type="number" step="0.01" className="pd-input-num-90"
                                                             value={line.PriceLimit ?? 0}
                                                             onChange={(e) => handlePriceLineChange(line, "PriceLimit", e.target.value)}
                                                         />
                                                     </td>
                                                     <td className="row-actions">
-                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeletePriceLine(line)}>🗑️</button>
+                                                        <button className="icon-btn icon-btn-delete" title="Hapus baris" onClick={() => handleDeletePriceLine(line)}><TrashIcon /></button>
                                                     </td>
                                                 </>
                                             ) : (
                                                 <>
-                                                    <td style={{ textAlign: 'right' }}>{line.PriceList ?? 0}</td>
-                                                    <td style={{ textAlign: 'right' }}>{line.PriceStd ?? 0}</td>
-                                                    <td style={{ textAlign: 'right' }}>{line.PriceLimit ?? 0}</td>
+                                                    <td className="pd-text-right">{line.PriceList ?? 0}</td>
+                                                    <td className="pd-text-right">{line.PriceStd ?? 0}</td>
+                                                    <td className="pd-text-right">{line.PriceLimit ?? 0}</td>
                                                 </>
                                             )}
                                         </tr>

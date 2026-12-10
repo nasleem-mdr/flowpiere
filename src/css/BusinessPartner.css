@@ -1,0 +1,132 @@
+/* ============================================================
+   BusinessPartner.css
+   Style halaman Business Partner (desktop + mobile).
+   Selector dibuat dengan prefix `bp-` supaya tidak bentrok dengan App.css.
+   ============================================================ */
+
+/* ---------- Badge (Vendor / Customer) ---------- */
+.bp-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.bp-badge--vendor {
+  background: #e0f2fe;
+  color: #075985;
+}
+.bp-badge--customer {
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* ---------- Tombol "+ New" (dipakai desktop & mobile) ---------- */
+.bp-new-btn.btn-action-edit {
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  background-color: #2e7d32;
+  cursor: pointer;
+  font-weight: bold;
+}
+.bp-new-btn--desktop.btn-action-edit {
+  padding: 8px 16px;
+}
+.bp-new-btn--mobile {
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background-color: #2e7d32;
+  cursor: pointer;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.bp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- Kolom aksi (tombol Edit) ---------- */
+.bp-actions {
+  display: flex;
+  gap: 8px;
+}
+.bp-actions__link--disabled {
+  pointer-events: none;
+}
+.bp-edit-btn.btn-action-edit {
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  opacity: 1;
+  cursor: pointer;
+  background-color: #e0a800;
+}
+.bp-edit-btn.btn-action-edit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #6c757d;
+}
+
+/* ---------- Layout mobile (< 768px) ---------- */
+/* max-width ikut lebar layar: kartu tidak pernah lebih lebar dari viewport */
+.bp-mobile-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(100vw - 24px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 14px 12px;
+  background: #fff;
+  border-radius: 12px;
+}
+.bp-mobile-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.bp-mobile-title {
+  margin: 0;
+  font-size: 18px;
+  color: #1a1a2e;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.bp-mobile-search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+/* ---------- Header kartu mobile ---------- */
+.bp-card-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: #0f172a;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.bp-card-value {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.bp-card-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
