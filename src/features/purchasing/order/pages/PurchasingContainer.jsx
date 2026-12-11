@@ -151,9 +151,16 @@ const PurchasingContainer = () => {
   // Payment Term (header PO). '' = default tiap vendor (dari C_BPartner).
   // paymentTermTouched: true kalau user memilih manual / sedang edit PO → auto-default dimatikan.
   const [paymentTerms, setPaymentTerms] = useState([]);
+  const [paymentTermsLoading, setPaymentTermsLoading] = useState(true);
   const [paymentTermId, setPaymentTermId] = useState('');
   const [paymentTermTouched, setPaymentTermTouched] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  // ── modal konfirmasi submit (Yes/No) ────────────────────────────────────
+  // Tombol Draft/Complete di cart hanya membuka modal ini; submit() baru
+  // jalan setelah user klik "Yes" dan field wajib (Term of Payment,
+  // Description) sudah terisi.
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingMode, setPendingMode] = useState('complete');
   const att = useAttachments('c_order', editOrderId);
   const attachCount = att.staged.length + att.existing.length;
   const searchRef = useRef(null);
@@ -199,14 +206,33 @@ const { submit: submitCashPurchase, isSubmitting: cashPurchaseSubmitting, steps:
       if (status === 'error') setProgressDone(true);
     },
   });
+
+  // ── Konfirmasi submit ────────────────────────────────────────────────────
+  // Pre-check dilakukan SEBELUM modal dibuka, supaya user tidak mengisi
+  // field dulu baru ditolak karena hal yang sebenarnya sudah bisa diketahui.
+  const requestSubmit = (mode) => {
+    if (cart.length === 0) {
+      alert('Keranjang masih kosong.');
+      return;
+    }
+    if (!editOrderId && !docTypeId) {
+      alert('Document Type Purchase Order belum dipilih / tidak ditemukan.\nPilih Document Type di bar atas, atau muat ulang halaman.', 'Document Type');
+      return;
+    }
+    setPendingMode(mode);
+    setConfirmOpen(true);
+  };
+
+  // Alur PurchaseSubmitModal lama (kalau diaktifkan lagi lewat onSubmit di cart)
+  // juga lewat modal konfirmasi, bukan langsung submit.
   const handleModalDraft = () => {
       setSubmitModalOpen(false);
-      handleSubmit('draft');   // fungsi submit draft yang sudah ada sebelumnya
+      requestSubmit('draft');
   };
 
 const handleModalComplete = () => {
     setSubmitModalOpen(false);
-    handleSubmit('complete'); // fungsi submit complete yang sudah ada sebelumnya
+    requestSubmit('complete');
 };
 
 const handleModalCashPurchase = async () => {
@@ -386,6 +412,8 @@ useEffect(() => {
         if (!cancelled) setPaymentTerms(list);
       } catch (err) {
         console.error('[PurchasingContainer] gagal memuat Payment Term:', err);
+      } finally {
+        if (!cancelled) setPaymentTermsLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -394,7 +422,7 @@ useEffect(() => {
   // ── Default Payment Term dari vendor ──────────────────────────────────
   // Kalau cart berisi tepat 1 vendor dan user belum memilih manual, dropdown
   // diisi dengan Payment Term vendor itu (PO_PaymentTerm_ID, fallback C_PaymentTerm_ID).
-  // Kalau vendor > 1 → '' (tiap PO memakai default vendornya masing-masing saat submit).
+  // Kalau vendor > 1 → '' (user harus memilih satu Payment Term di modal konfirmasi).
   const cartVendorKey = useMemo(() => {
     const ids = [...new Set(cart.map(i => i.C_BPartner_ID).filter(Boolean).map(String))];
     return ids.length === 1 ? ids[0] : '';
@@ -621,6 +649,7 @@ useEffect(() => {
     setEditOrderDocNo(null);
     setEditOrderStatus(null);
     setEditDocTypeName(null);
+    setConfirmOpen(false);
   }, [clearCart]);
 
   const openProductDetail = useCallback((product) => {
@@ -889,9 +918,25 @@ useEffect(() => {
     if (hadError) setPendingSuccessOpen(true);
     else setSuccessOpen(true);
   };
+
+  // Klik "Yes" di OrderConfirmModal → modal ditutup, lalu submit jalan dengan
+  // mode yang dipilih di tombol cart (draft / complete). Hasilnya tetap
+  // ditampilkan lewat PurchaseOrderSuccessModal seperti sebelumnya.
+  const handleConfirmSubmit = async () => {
+    setConfirmOpen(false);
+    await handleSubmit(pendingMode);
+  };
+
+  // Payment Term di modal berupa number|null, sedangkan state container
+  // berupa string ('' = belum dipilih) → konversi di sini.
+  const handleConfirmPaymentTermChange = useCallback((id) => {
+    setPaymentTermId(id ? String(id) : '');
+    setPaymentTermTouched(!!id);
+  }, []);
   
-  const handleSubmitDraft    = () => handleSubmit('draft');
-  const handleSubmitComplete = () => handleSubmit('complete');
+  // Tombol Draft/Complete di cart hanya membuka modal konfirmasi.
+  const handleSubmitDraft    = () => requestSubmit('draft');
+  const handleSubmitComplete = () => requestSubmit('complete');
 
   // Tanggal selain hari ini sengaja ditampilkan di ringkasan cart supaya tidak terlewat sebelum submit.
   const isNotToday = dateOrdered !== todayLocalISO();
@@ -964,6 +1009,27 @@ useEffect(() => {
         searchProducts={searchSubstituteProducts}
         onSelect={handleSubstitutePicked}
       />
+
+      {/* Modal konfirmasi (Yes/No). Sengaja dirender SEBELUM AttachmentModal:
+          pada z-index yang sama, elemen yang muncul belakangan di DOM tampil
+          di atas — jadi AttachmentModal yang dibuka dari modal ini tidak
+          tertutup olehnya. */}
+      <OrderConfirmModal
+        isOpen={confirmOpen}
+        mode={pendingMode}
+        description={description}
+        onDescriptionChange={setDescription}
+        paymentTerms={paymentTerms}
+        paymentTermsLoading={paymentTermsLoading}
+        paymentTermId={paymentTermId ? Number(paymentTermId) : null}
+        onPaymentTermChange={handleConfirmPaymentTermChange}
+        attachCount={attachCount}
+        onOpenAttachment={() => setAttachOpen(true)}
+        isSubmitting={isSubmitting}
+        onConfirm={handleConfirmSubmit}
+        onCancel={() => setConfirmOpen(false)}
+      />
+
       <AttachmentModal
         isOpen={attachOpen} onClose={() => setAttachOpen(false)}
         att={att} canEdit={canSubmitPO} title="📎 Lampiran Purchase Order"
