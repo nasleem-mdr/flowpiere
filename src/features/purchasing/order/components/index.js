@@ -4,3 +4,4 @@ export { default as PurchaseOrderSuccessModal } from './PurchaseOrderSuccessModa
 export { default as PurchaseSubmitModal } from './PurchaseSubmitModal';
 export { default as RequisitionToPOImportModal } from './RequisitionToPOImportModal';
 export { default as VendorPickerModal } from './VendorPickerModal';
+export { default as OrderConfirmModal } from './OrderConfirmModal';

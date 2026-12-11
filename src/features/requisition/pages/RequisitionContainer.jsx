@@ -52,7 +52,7 @@ import AttachmentModal from '@/shared/components/AttachmentModal';
 import '@/css/Header.css';
 
 const REQUISITION_CONFIG = {
-  DESCRIPTION:  'Purchase Requisition via REST API',
+  DESCRIPTION:  'Purchase Requisition',
 };
 
 const RequisitionContainer = () => {

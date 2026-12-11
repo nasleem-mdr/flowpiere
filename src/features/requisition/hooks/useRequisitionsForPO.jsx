@@ -10,7 +10,7 @@
 *     Sisa = Qty FPB − Σ qty baris PO yang ter-link ke baris FPB itu
 *
 * - Hanya PO berstatus COUNTED_ORDER_STATUSES yang dihitung (Completed, Closed,
-*   In Progress, Waiting Confirmation/Approval). PO Draft / Voided / Reversed /
+*   Approved, In Progress, Waiting Confirmation/Approval). PO Draft / Voided / Reversed /
 *   Not Approved TIDAK menghabiskan sisa → PO di-void, sisa FPB otomatis
 *   kembali. Mau Draft ikut dihitung? Tambahkan 'DR' ke konstanta di bawah.
 * - Perbandingan dilakukan dalam UOM entered FPB (QtyEntered), bukan base,
@@ -41,7 +41,11 @@ import { useUomConversion } from '@/shared/hooks/useUomConversion';
 const APPROVED_STATUSES = ['CO'];
 
 // Status PO yang MENGHABISKAN sisa qty FPB.
-const COUNTED_ORDER_STATUSES = ['CO', 'CL', 'IP', 'WP'];
+const COUNTED_ORDER_STATUSES = ['CO', 'CL', 'AP', 'IP', 'WP'];
+
+// SEMENTARA: log ke console utk tiap baris FPB yang masih dianggap punya sisa —
+// menampilkan baris PO ter-link beserta STATUS PO & qty-nya. Set false kalau sudah beres.
+const DEBUG_OUTSTANDING = true;
 
 const EPS = 0.0001;
 const round4 = (n) => Math.round((Number(n) || 0) * 1e4) / 1e4;
@@ -80,7 +84,8 @@ async function fetchAllPages(path) {
 async function fetchOrderedByReqLine(reqLineIds) {
   const map = new Map();
   const linkedAny = new Set();
-  const result = { counted: map, linkedAny };
+  const debugRows = new Map();   // semua baris ter-link + status PO (utk DEBUG_OUTSTANDING)
+  const result = { counted: map, linkedAny, debugRows };
   const ids = [...new Set(reqLineIds)].filter(Boolean);
   if (ids.length === 0) return result;
 
@@ -108,6 +113,13 @@ async function fetchOrderedByReqLine(reqLineIds) {
 
   rows.forEach(r => {
     const status = statusByOrder.get(String(fkId(r.C_Order_ID)));
+    const dk = String(fkId(r.M_RequisitionLine_ID));
+    if (!debugRows.has(dk)) debugRows.set(dk, []);
+    debugRows.get(dk).push({
+      C_OrderLine_ID: r.id, C_Order_ID: fkId(r.C_Order_ID), docStatus: status ?? '(tidak terbaca)',
+      counted: COUNTED_ORDER_STATUSES.includes(status),
+      uomId: fkId(r.C_UOM_ID), qtyEntered: r.QtyEntered, qtyOrdered: r.QtyOrdered,
+    });
     if (!COUNTED_ORDER_STATUSES.includes(status)) return;
     const key = String(fkId(r.M_RequisitionLine_ID));
     if (!map.has(key)) map.set(key, []);
@@ -122,7 +134,7 @@ async function fetchOrderedByReqLine(reqLineIds) {
 
 // Hitung sisa 1 baris FPB. `line` = { Qty (base), QtyEntered (boleh null), C_UOM_ID, legacyOrdered }.
 // hasAnyLink = ada C_OrderLine ter-link ke baris FPB ini (status apa pun).
-function computeOutstanding(line, orderedRows, hasAnyLink = false) {
+function computeOutstanding(line, orderedRows, hasAnyLink = false, debugRows = null) {
   const reqEntered = line.QtyEntered ?? line.Qty;
   const reqRate    = reqEntered > 0 ? line.Qty / reqEntered : 1;   // base per 1 unit entered
 
@@ -139,6 +151,13 @@ function computeOutstanding(line, orderedRows, hasAnyLink = false) {
 
   let outstandingEntered = round4(reqEntered - orderedEntered);
   if (outstandingEntered < EPS) outstandingEntered = 0;
+  if (DEBUG_OUTSTANDING && outstandingEntered > 0) {
+    console.warn(
+      `[useRequisitionsForPO][DEBUG] baris FPB #${line.M_RequisitionLine_ID} (${line.ProductName}) masih ada sisa ${outstandingEntered}` +
+      ` — qty FPB ${reqEntered} (UOM ${line.C_UOM_ID}), terhitung di PO ${round4(orderedEntered)}, native C_OrderLine_ID ${line.legacyOrdered ? 'terisi' : 'kosong'}.` +
+      ` Baris PO ter-link:`, debugRows && debugRows.length ? debugRows : '(TIDAK ADA satu pun C_OrderLine ter-link)'
+    );
+  }
   return {
     reqEntered, reqRate, orderedEntered: round4(orderedEntered),
     outstandingEntered,
@@ -250,7 +269,7 @@ export function useRequisitionsForPO() {
             if (!ok || !ordered) return { ...req, OpenLineCount: null, _queryOk: false };
             const openCount = lines.filter(l => {
               const k = String(l.M_RequisitionLine_ID);
-              return computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k)).outstandingEntered > 0;
+              return computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k), ordered.debugRows.get(k)).outstandingEntered > 0;
             }).length;
             return { ...req, OpenLineCount: openCount, _queryOk: true };
           })
@@ -311,7 +330,7 @@ export function useRequisitionsForPO() {
       const openLinesRaw = allLines
         .map(l => {
           const k = String(l.M_RequisitionLine_ID);
-          const o = computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k));
+          const o = computeOutstanding(l, ordered.counted.get(k) || [], ordered.linkedAny.has(k), ordered.debugRows.get(k));
           return {
             ...l,
             // Qty/QtyEntered = SISA yang akan diimport (modal & cart memakai ini).

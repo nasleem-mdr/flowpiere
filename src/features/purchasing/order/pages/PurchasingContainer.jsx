@@ -28,7 +28,8 @@ import {
   RequisitionToPOImportModal, 
   PurchaseOrderSuccessModal, 
   PurchaseSubmitModal,
-  CashPurchaseProgressModal, 
+  CashPurchaseProgressModal,
+  OrderConfirmModal, 
 } from '@/features/purchasing/order/components';
 
 import { 
