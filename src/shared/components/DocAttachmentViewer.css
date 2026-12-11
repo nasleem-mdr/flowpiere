@@ -1,0 +1,119 @@
+/* shared/components/DocAttachmentViewer.css
+   Self-contained (prefix .atm-) supaya tidak bergantung pada CSS modul workflow. */
+
+.atm-overlay {
+    position: fixed; inset: 0; z-index: 2000;
+    background: rgba(15, 23, 42, 0.6);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+}
+.atm-overlay--top { z-index: 2100; }
+
+/* ---------- Viewer ---------- */
+.atm {
+    background: #fff; color: #1f2937;
+    width: min(1100px, 100%); height: min(88vh, 100%);
+    border-radius: 10px; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.atm__bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; border-bottom: 1px solid #e5e7eb;
+}
+.atm__title { margin-right: auto; font-size: 15px; }
+.atm__zoom { display: inline-flex; align-items: center; gap: 4px; }
+.atm__pct {
+    min-width: 52px; height: 30px; border: 1px solid #d1d5db; background: #fff;
+    border-radius: 6px; cursor: pointer; font-size: 13px;
+}
+.atm__alert {
+    margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px;
+    background: #fef2f2; color: #b91c1c; font-size: 13px;
+}
+.atm__tabs {
+    display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px;
+    border-bottom: 1px solid #e5e7eb;
+}
+.atm__tab {
+    flex: 0 0 auto; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: 5px 10px; border: 1px solid #d1d5db; background: #f9fafb;
+    border-radius: 6px; cursor: pointer; font-size: 13px;
+}
+.atm__tab--active { background: #1e40af; border-color: #1e40af; color: #fff; }
+.atm__stage {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: #f3f4f6; display: flex; align-items: center; justify-content: center;
+    touch-action: none;
+}
+.atm__stage--grab { cursor: grab; }
+.atm__stage--grab:active { cursor: grabbing; }
+.atm__img { max-width: 100%; max-height: 100%; user-select: none; transform-origin: center; }
+.atm__pdf { width: 100%; height: 100%; border: 0; background: #fff; }
+.atm__state { padding: 24px; text-align: center; font-size: 14px; color: #4b5563; }
+.atm__state--error { color: #b91c1c; }
+
+/* ---------- Tombol ---------- */
+.atm-iconbtn {
+    width: 30px; height: 30px; border: 1px solid #d1d5db; background: #fff; color: inherit;
+    border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+}
+.atm-iconbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.atm-btn {
+    height: 30px; padding: 0 12px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px; text-decoration: none; white-space: nowrap;
+    border: 1px solid transparent;
+}
+.atm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.atm-btn--ghost { background: #fff; border-color: #d1d5db; color: #1f2937; }
+.atm-btn--primary { background: #1e40af; color: #fff; }
+.atm-btn--danger { background: #fff; border-color: #fca5a5; color: #b91c1c; }
+.atm-btn--danger-solid { background: #b91c1c; color: #fff; }
+.atm-btn:focus-visible, .atm-iconbtn:focus-visible, .atm__tab:focus-visible, .atm-drop:focus-visible {
+    outline: 2px solid #1e40af; outline-offset: 2px;
+}
+
+/* ---------- Dialog upload & konfirmasi ---------- */
+.atm-dialog {
+    background: #fff; color: #1f2937; width: min(520px, 100%); max-height: 90vh;
+    border-radius: 10px; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.atm-dialog--sm { width: min(400px, 100%); }
+.atm-dialog__head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid #e5e7eb;
+}
+.atm-dialog__text { margin: 0; padding: 16px 14px; font-size: 14px; line-height: 1.5; word-break: break-word; }
+.atm-dialog__foot {
+    display: flex; justify-content: flex-end; gap: 8px;
+    padding: 12px 14px; border-top: 1px solid #e5e7eb;
+}
+
+.atm-drop {
+    margin: 14px; padding: 28px 16px; text-align: center; cursor: pointer;
+    border: 2px dashed #9ca3af; border-radius: 8px; background: #f9fafb;
+}
+.atm-drop--active { border-color: #1e40af; background: #eff6ff; }
+.atm-drop__main { font-size: 14px; font-weight: 600; }
+.atm-drop__sub { margin-top: 4px; font-size: 12px; color: #6b7280; }
+
+.atm-queue { list-style: none; margin: 0; padding: 0 14px 6px; overflow-y: auto; }
+.atm-queue__item {
+    display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid #f3f4f6;
+}
+.atm-queue__name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atm-queue__meta { grid-column: 1; font-size: 12px; color: #6b7280; }
+.atm-queue__item .atm-iconbtn { grid-column: 2; grid-row: 1 / span 2; }
+.atm-queue__item--invalid .atm-queue__meta,
+.atm-queue__item--error .atm-queue__meta { color: #b91c1c; }
+.atm-queue__item--done .atm-queue__meta { color: #15803d; }
+
+@media (max-width: 640px) {
+    .atm-overlay { padding: 0; }
+    .atm { width: 100%; height: 100%; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+}

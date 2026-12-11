@@ -22,6 +22,8 @@ import "@/App.css";
 import DocActionButton from "@/shared/components/DocActionButton";
 import { listPageStyles as styles } from "@/utils/listPageStyles";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
+import DocAttachmentViewer, { DocAttachmentIcon } from "@/shared/components/DocAttachmentViewer";
+import { useDocAttachments } from "@/shared/hooks/useDocAttachments";
 
 // Ukuran tombol seragam, ubah di sini kalau perlu menyesuaikan
 const ROW_BTN_W = 96;          // tombol aksi per baris (desktop)
@@ -60,6 +62,8 @@ const RequisitionList = () => {
     const [totalLinesAll, setTotalLinesAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
     const [previewRequisition, setPreviewRequisition] = useState(null);   // dokumen yang sedang di-preview
+    const [attachRequisition, setAttachRequisition]   = useState(null);   // dokumen yang lampirannya sedang dibuka
+    const attachments = useDocAttachments("M_Requisition", attachRequisition?._requisitionId, !!attachRequisition);
     const [startDate, setStartDate]         = useState(firstOfMonthStr);
     const [endDate, setEndDate]             = useState(todayStr);
     const [printingList, setPrintingList]   = useState(false);
@@ -378,6 +382,17 @@ const RequisitionList = () => {
                     <PreviewIcon />
                     {!isMobile && <span>Preview</span>}
                 </button>
+
+                {/* Lampiran dokumen — lihat, tambah, hapus; untuk semua status */}
+                <button
+                    onClick={() => setAttachRequisition(item)}
+                    style={{ ...btnStyle, backgroundColor: "#5e35b1", cursor: "pointer" }}
+                    title="Lampiran dokumen"
+                    aria-label="Lampiran"
+                >
+                    <DocAttachmentIcon />
+                    {!isMobile && <span>Attach</span>}
+                </button>
     
                 {/* Tombol Workflow Progress */}
                 <WorkflowProgressButton
@@ -545,6 +560,18 @@ const RequisitionList = () => {
                     onClose={() => setPreviewRequisition(null)}
                 />
             )}
+
+            <DocAttachmentViewer
+                open={!!attachRequisition}
+                title={`Lampiran ${attachRequisition?.DocumentNo ?? ""}`.trim()}
+                files={attachments.files}
+                loading={attachments.loading}
+                listError={attachments.error}
+                fetchFile={attachments.fetchFile}
+                onUpload={attachments.upload}
+                onDelete={attachments.remove}
+                onClose={() => setAttachRequisition(null)}
+            />
         </div>
     );
 };

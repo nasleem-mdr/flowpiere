@@ -24,6 +24,8 @@ import {
 } from "@/shared/components/icon";
 import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
+import DocAttachmentViewer, { DocAttachmentIcon } from "@/shared/components/DocAttachmentViewer";
+import { useDocAttachments } from "@/shared/hooks/useDocAttachments";
 
 import "@/App.css";
 // Ukuran tombol seragam, ubah di sini kalau perlu menyesuaikan
@@ -61,6 +63,8 @@ const PurchasingList = () => {
     const [totalAmountAll, setTotalAmountAll] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
     const [previewOrder, setPreviewOrder]   = useState(null);   // PO yang sedang di-preview
+    const [attachOrder, setAttachOrder]     = useState(null);   // PO yang lampirannya sedang dibuka
+    const attachments = useDocAttachments("C_Order", attachOrder?._orderId, !!attachOrder);
     //const [startDate, setStartDate]       = useState(todayStr);
     const [startDate, setStartDate]         = useState(firstOfMonthStr);
     const [endDate, setEndDate]           = useState(todayStr);
@@ -294,6 +298,16 @@ const PurchasingList = () => {
                 >
                     <PreviewIcon />
                     {!isMobile && <span>Preview</span>}
+                </button>
+
+                {/* Lampiran dokumen — lihat, tambah, hapus; untuk semua status */}
+                <button
+                    onClick={() => setAttachOrder(item)}
+                    style={{ ...btnStyle, backgroundColor: "#5e35b1", cursor: "pointer" }}
+                    title="Lampiran dokumen"
+                >
+                    <DocAttachmentIcon />
+                    {!isMobile && <span>Attach</span>}
                 </button>
                 <WorkflowProgressButton
                     tableName="C_Order"
@@ -569,6 +583,18 @@ const PurchasingList = () => {
                     onClose={() => setPreviewOrder(null)}
                 />
             )}
+
+            <DocAttachmentViewer
+                open={!!attachOrder}
+                title={`Lampiran ${attachOrder?.DocumentNo ?? ""}`.trim()}
+                files={attachments.files}
+                loading={attachments.loading}
+                listError={attachments.error}
+                fetchFile={attachments.fetchFile}
+                onUpload={attachments.upload}
+                onDelete={attachments.remove}
+                onClose={() => setAttachOrder(null)}
+            />
         </div>
     );
 };
