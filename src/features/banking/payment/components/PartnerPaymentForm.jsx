@@ -179,26 +179,33 @@ const PartnerPaymentForm = ({ isReceipt }) => {
             {/* Header */}
             <div style={{ padding: '12px 18px', background: '#e5e7eb', borderBottom: `1px solid ${COLOR.border}` }}>
                 <h2 style={{ margin: 0, fontSize: 15, color: COLOR.textDk }}>{title}</h2>
-                <input id="dateTrx" type="date" value={dateTrx}
-                    onChange={(e) => setDateTrx(e.target.value)} required
-                    style={{ marginTop: 4, padding: '2px 6px', border: 'none', background: 'transparent', fontSize: 13 }} />
-            </div>
-            <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: COLOR.textMd, marginBottom: '4px' }}>
-                    No. Dokumen
-                </label>
-                <input
-                    type="text"
-                    value={documentNo}
-                    maxLength={30}
-                    onChange={(e) => setDocumentNo(e.target.value)}
-                    placeholder="Kosongkan untuk nomor otomatis"
-                    style={{
-                        width: '100%', boxSizing: 'border-box', padding: '8px 10px',
-                        border: `1.5px solid ${COLOR.border}`, borderRadius: RADIUS.sm,
-                        fontSize: '13px', color: COLOR.textDk,
-                    }}
-                />
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap', marginTop: 8 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: COLOR.textMd }}>
+                        Tanggal
+                        <input
+                            id="dateTrx" type="date" value={dateTrx} required
+                            onChange={(e) => setDateTrx(e.target.value)}
+                            style={{
+                                padding: '4px 8px', fontSize: 13, color: COLOR.textDk,
+                                border: `1px solid ${COLOR.border}`, borderRadius: RADIUS.sm, background: '#fff',
+                            }}
+                        />
+                    </label>
+
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: COLOR.textMd }}>
+                        No. Dokumen
+                        <input
+                            type="text" value={documentNo} maxLength={30}
+                            onChange={(e) => setDocumentNo(e.target.value)}
+                            placeholder="Kosongkan untuk nomor otomatis"
+                            style={{
+                                width: 260, padding: '4px 8px', fontSize: 13, color: COLOR.textDk,
+                                border: `1px solid ${COLOR.border}`, borderRadius: RADIUS.sm, background: '#fff',
+                            }}
+                        />
+                    </label>
+                </div>
             </div>
             {/* Body */}
             <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px' }}>
