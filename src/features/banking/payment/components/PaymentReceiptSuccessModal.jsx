@@ -24,16 +24,12 @@ const PaymentReceiptSuccessModal = ({ isOpen, data, onClose }) => {
     if (!isOpen || !data) return null;
 
     const {
-        paymentDocumentNo,
-        isReceipt,
-        partnerName,
-        bankAccountName,
-        tenderType,
-        dateTrx,
-        totalAmt,
-        invoices = [],
-        invoiceCount,
+        paymentDocumentNo, isReceipt, partnerName, bankAccountName, tenderType, dateTrx,
+        totalAmt, grossAmt, chargeAmt = 0, netAmt, charges = [], chargeWarning,
+        invoices = [], invoiceCount,
     } = data;
+    const net = netAmt ?? totalAmt;
+    const hasCharge = charges.length > 0;
 
     return (
         <div style={{
@@ -71,7 +67,13 @@ const PaymentReceiptSuccessModal = ({ isOpen, data, onClose }) => {
                 <div style={{ fontSize: '13px', color: COLOR.textMd, marginBottom: '18px' }}>
                     Dokumen <strong>{paymentDocumentNo}</strong> — {invoiceCount} invoice sudah dialokasikan otomatis.
                 </div>
-
+                {chargeWarning && (
+                    <div style={{
+                        background: '#fefce8', border: '1px solid #fde68a', color: '#a16207',
+                        borderRadius: RADIUS.md, padding: '10px 12px', fontSize: '12px',
+                        textAlign: 'left', marginBottom: '14px', lineHeight: 1.5,
+                    }}>⚠ {chargeWarning}</div>
+                )}
                 {/* Ringkasan header */}
                 <div style={{
                     background: '#f9fafb', border: `1px solid ${COLOR.border}`, borderRadius: RADIUS.md,
@@ -101,18 +103,36 @@ const PaymentReceiptSuccessModal = ({ isOpen, data, onClose }) => {
                             <span style={{ color: COLOR.textMd, fontWeight: 600 }}>{formatCurrency(inv.allocatedAmt)}</span>
                         </div>
                     ))}
+                    {hasCharge && (
+                        <>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '6px 0', borderTop: '1px solid #c7d7fe', fontWeight: 600 }}>
+                                <span style={{ color: COLOR.textMd }}>Total Outstanding</span>
+                                <span style={{ color: COLOR.textDk }}>{formatCurrency(grossAmt)}</span>
+                            </div>
+                            {charges.map((c, i) => (
+                                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '4px 0' }}>
+                                    <span style={{ color: COLOR.textDk }}>Potongan: {c.name || 'Charge'}</span>
+                                    <span style={{ color: '#dc2626', fontWeight: 600 }}>− {formatCurrency(c.amount)}</span>
+                                </div>
+                            ))}
+                        </>
+                    )}
                 </div>
 
                 <div style={{
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                     padding: '12px 14px', background: '#111827', borderRadius: RADIUS.md, marginBottom: '18px',
                 }}>
-                    <span style={{ fontSize: '13px', color: '#e5e7eb' }}>Total {isReceipt ? 'Diterima' : 'Dibayar'}</span>
-                    <span style={{ fontSize: '17px', fontWeight: 700, color: '#fff' }}>{formatCurrency(totalAmt)}</span>
+                    <span style={{ fontSize: '13px', color: '#e5e7eb' }}>
+                        {hasCharge ? 'Net ' : 'Total '}{isReceipt ? 'Diterima' : 'Dibayar'}
+                    </span>
+                    <span style={{ fontSize: '17px', fontWeight: 700, color: '#fff' }}>{formatCurrency(net)}</span>
                 </div>
 
                 <div style={{ fontSize: '11px', color: COLOR.textLt, marginBottom: '16px' }}>
-                    Allocation (C_AllocationHdr/Line) sudah terbentuk otomatis di iDempiere — tidak perlu langkah tambahan.
+                    {hasCharge
+                        ? 'Pembayaran dialokasikan otomatis; potongan/charge dicatat lewat Allocation terpisah di iDempiere.'
+                        : 'Allocation (C_AllocationHdr/Line) sudah terbentuk otomatis di iDempiere — tidak perlu langkah tambahan.'}
                 </div>
 
                 <button onClick={onClose} style={{

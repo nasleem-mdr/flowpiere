@@ -92,6 +92,8 @@ const POLineDetailSheet = ({ isOpen, po, onClose, onConfirm }) => {
         return {
           C_OrderLine_ID: l.C_OrderLine_ID,
           C_Order_ID: po.C_Order_ID,
+          OrderDocumentNo: po.DocumentNo,
+          OrderDescription: po.Description || '',
           M_Product_ID: l.M_Product_ID,
           Name: l.ProductName,
           C_UOM_ID: l.C_UOM_ID,

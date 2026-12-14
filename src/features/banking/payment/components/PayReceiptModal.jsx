@@ -21,6 +21,7 @@ const TENDER_TYPE_OPTIONS = [
 const PayReceiptModal = ({
     isOpen, onClose,
     isReceipt, partner, invoices = [],
+    charges = [], netAmt,
     bankAccounts = [], selectedBankAccountId, onBankAccountChange,
     tenderType, onTenderTypeChange,
     description, onDescriptionChange,
@@ -29,9 +30,10 @@ const PayReceiptModal = ({
 }) => {
     if (!isOpen) return null;
 
-    const totalAmt = invoices.reduce((s, i) => s + parseFloat(i.allocatedAmt || 0), 0);
-    const canSubmit = !isSubmitting && !!selectedBankAccountId && totalAmt > 0 && invoices.length > 0;
-
+    const grossAmt  = invoices.reduce((s, i) => s + parseFloat(i.allocatedAmt || 0), 0);
+    const chargeAmt = charges.reduce((s, c) => s + parseFloat(c.amount || 0), 0);
+    const net       = netAmt ?? (grossAmt - chargeAmt);
+    const canSubmit = !isSubmitting && !!selectedBankAccountId && net > 0 && invoices.length > 0;
     return (
         <div
             onClick={e => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }}
@@ -46,27 +48,42 @@ const PayReceiptModal = ({
                 </div>
 
                 <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
-                    <div style={{ fontSize: '12px', fontWeight: 600, color: COLOR.textMd, marginBottom: '6px' }}>
-                        Invoice yang dialokasikan ({invoices.length})
-                    </div>
-                    {invoices.map(inv => (
-                        <div key={inv.C_Invoice_ID} style={{
-                            display: 'flex', justifyContent: 'space-between', fontSize: '13px',
-                            padding: '6px 0', borderBottom: '1px solid #f1f5f9',
-                        }}>
-                            <span style={{ color: COLOR.textDk }}>{inv.DocumentNo}</span>
-                            <span style={{ color: COLOR.textMd }}>{formatCurrency(inv.allocatedAmt)}</span>
-                        </div>
-                    ))}
-
-                    <div style={{
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                        background: '#f0f4ff', borderRadius: RADIUS.md, padding: '10px 14px',
-                        margin: '12px 0 16px',
+                <div style={{ fontSize: '12px', fontWeight: 600, color: COLOR.textMd, marginBottom: '6px' }}>
+                    Invoice yang dialokasikan ({invoices.length})
+                </div>
+                {invoices.map(inv => (
+                    <div key={inv.C_Invoice_ID} style={{
+                        display: 'flex', justifyContent: 'space-between', fontSize: '13px',
+                        padding: '6px 0', borderBottom: '1px solid #f1f5f9',
                     }}>
-                        <span style={{ fontSize: '13px', color: COLOR.textMd }}>Total</span>
-                        <span style={{ fontSize: '15px', fontWeight: 700, color: COLOR.textDk }}>{formatCurrency(totalAmt)}</span>
+                        <span style={{ color: COLOR.textDk }}>{inv.DocumentNo}</span>
+                        <span style={{ color: COLOR.textMd }}>{formatCurrency(inv.allocatedAmt)}</span>
                     </div>
+                ))}
+
+                {charges.length > 0 && (
+                    <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '8px 0 6px', fontWeight: 600, borderBottom: '1px solid #f1f5f9' }}>
+                            <span style={{ color: COLOR.textMd }}>Total Outstanding</span>
+                            <span style={{ color: COLOR.textDk }}>{formatCurrency(grossAmt)}</span>
+                        </div>
+                        {charges.map((c, i) => (
+                            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                                <span style={{ color: COLOR.textDk }}>Potongan: {c.name || 'Charge'}</span>
+                                <span style={{ color: '#dc2626' }}>− {formatCurrency(c.amount)}</span>
+                            </div>
+                        ))}
+                    </>
+                )}
+
+                <div style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    background: '#f0f4ff', borderRadius: RADIUS.md, padding: '10px 14px',
+                    margin: '12px 0 16px',
+                }}>
+                    <span style={{ fontSize: '13px', color: COLOR.textMd }}>{charges.length > 0 ? 'Net Dibayar' : 'Total'}</span>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: COLOR.textDk }}>{formatCurrency(net)}</span>
+                </div>
 
                     <label style={{ fontSize: '11px', color: COLOR.textLt, display: 'block', marginBottom: '4px' }}>
                         {isReceipt ? 'Masuk ke Cash/Bank Account' : 'Sumber Dana (Cash/Bank)'} <span style={{ color: COLOR.danger }}>*</span>

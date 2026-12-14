@@ -275,22 +275,34 @@ const RequisitionContainer = () => {
         // Fetch requisition lines
         const linesRes = await idempiereApi(
           `/models/m_requisitionline?$filter=M_Requisition_ID eq ${reqId}` +
-          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,C_UOM_ID,C_BPartner_ID,Description`
+          `&$select=M_RequisitionLine_ID,M_Product_ID,Qty,QtyEntered,C_UOM_ID,C_BPartner_ID,Description` +
+          `&$orderby=Line`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
 
         const cartItems = lines.map((line) => {
           const productId   = fkId(line.M_Product_ID);
           const productName = line.M_Product_ID?.identifier || line.M_Product_ID?.Name || `Product #${productId}`;
-          const uomId        = fkId(line.C_UOM_ID);
-          const uomName      = line.C_UOM_ID?.identifier || line.C_UOM_ID?.Name || 'EA';
-          const qty          = parseFloat(line.Qty || 1);
-          const vendorId     = fkId(line.C_BPartner_ID);
-          const vendorName   = line.C_BPartner_ID?.identifier || line.C_BPartner_ID?.Name || null;
-          const lineId       = line.id ?? line.M_RequisitionLine_ID;
-          const lineDesc     = line.Description || '';
+          const uomId       = fkId(line.C_UOM_ID);
+          const uomName     = line.C_UOM_ID?.identifier || line.C_UOM_ID?.Name || 'EA';
+          const vendorId    = fkId(line.C_BPartner_ID);
+          const vendorName  = line.C_BPartner_ID?.identifier || line.C_BPartner_ID?.Name || null;
+          const lineId      = line.id ?? line.M_RequisitionLine_ID;
+          const lineDesc    = line.Description || '';
 
-          const selectedUom = { C_UOM_ID: uomId, Name: uomName, multiplyRate: 1 };
+          // Qty yang user lihat/ketik = QtyEntered (dalam UOM terpilih).
+          // Qty (base) hanya dipakai untuk menurunkan rasio konversi.
+          const qtyBase    = parseFloat(line.Qty) || 0;
+          const qtyEntered = parseFloat(line.QtyEntered) || 0;
+
+          // Baris lama tanpa QtyEntered → anggap Qty sudah dalam UOM tsb (rate 1).
+          const hasEntered = qtyEntered > 0;
+          const qty = hasEntered ? qtyEntered : (qtyBase || 1);
+          const multiplyRate = hasEntered && qtyBase > 0
+            ? Math.round((qtyBase / qtyEntered) * 1e10) / 1e10   // base per 1 unit UOM terpilih
+            : 1;
+
+          const selectedUom = { C_UOM_ID: uomId, Name: uomName, multiplyRate };
 
           return {
             M_RequisitionLine_ID: lineId,
@@ -307,6 +319,8 @@ const RequisitionContainer = () => {
             Description:          lineDesc,
           };
         });
+
+        setCart(cartItems);
 
         setCart(cartItems);
       } catch (err) {

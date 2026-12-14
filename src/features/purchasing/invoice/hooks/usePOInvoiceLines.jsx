@@ -89,7 +89,7 @@ async function fetchAllRows(path) {
 
 /* ── bangun PO + hitung sisa qty untuk satu halaman order ────────────────── */
 
-async function buildPOs(orders) {
+async function buildPOs(orders, excludeInvoiceId = null) {
   const stats = { orders: orders.length, lines: 0, invoiceLines: 0, invoices: 0, voidedOrReversed: 0 };
   if (orders.length === 0) return { merged: [], stats };
 
@@ -136,6 +136,7 @@ async function buildPOs(orders) {
       if (status === 'VO' || status === 'RE') excludedInvoiceIds.add(idOf(inv.id ?? inv.C_Invoice_ID));
     });
   }
+  if (excludeInvoiceId) excludedInvoiceIds.add(String(excludeInvoiceId));
   stats.voidedOrReversed = excludedInvoiceIds.size;
 
   // 4. Agregasi qty tertagih per order line
@@ -179,6 +180,7 @@ async function buildPOs(orders) {
     return {
       C_Order_ID: oId,
       DocumentNo: o.DocumentNo,
+      Description: (o.Description || '').trim(),
       C_BPartner_ID: fkId(o.C_BPartner_ID) ?? o.C_BPartner_ID?.id,
       VendorName: fkLabel(o.C_BPartner_ID) || '',
       C_BPartner_Location_ID: fkId(o.C_BPartner_Location_ID) ?? o.C_BPartner_Location_ID?.id,
@@ -193,7 +195,19 @@ async function buildPOs(orders) {
 
   return { merged, stats };
 }
+export const INVOICE_DESC_MAX = 255; // panjang kolom C_Invoice.Description
 
+export function buildInvoiceDescription(orders) {
+  const seen = new Set();
+  const parts = [];
+  for (const o of orders || []) {
+    const d = (o?.Description || '').trim();
+    if (!d || seen.has(d)) continue;   // hindari deskripsi kembar antar PO
+    seen.add(d);
+    parts.push(d);
+  }
+  return parts.join(' | ').slice(0, INVOICE_DESC_MAX);
+}
 /* ── hook ────────────────────────────────────────────────────────────────── */
 
 export function usePOInvoiceLines() {
@@ -203,7 +217,8 @@ export function usePOInvoiceLines() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(null);
   const [searchValue, setSearchValue] = useState('');
-
+  const excludeRef = useRef(null);
+  
   const skipRef        = useRef(0);      // offset PO mentah yang sudah discan
   const termRef        = useRef('');
   const seqRef         = useRef(0);      // anti race antar request
@@ -225,7 +240,7 @@ export function usePOInvoiceLines() {
     for (let round = 0; round < MAX_SCAN_ROUNDS; round++) {
       const poRes = await idempiereApi(
         `/models/c_order?$filter=IsSOTrx eq false and DocStatus eq 'CO'${searchFilter}` +
-        `&$select=C_Order_ID,DocumentNo,C_BPartner_ID,C_BPartner_Location_ID,DateOrdered,GrandTotal` +
+        `&$select=C_Order_ID,DocumentNo,C_BPartner_ID,C_BPartner_Location_ID,DateOrdered,GrandTotal,Description` +
         `&$orderby=C_Order_ID desc&$top=${ORDER_PAGE_SIZE}&$skip=${skip}`
       );
       const orders = Array.isArray(poRes?.records) ? poRes.records : [];

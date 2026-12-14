@@ -31,7 +31,8 @@ import {
   usePOInvoiceLines, 
   usePaymentAllocationSubmit, 
   useInvoiceCart, 
-  useBankAccounts 
+  useBankAccounts,
+  buildInvoiceDescription,
 } from '@/features/purchasing/invoice/hooks';
 
 import { COLOR, RADIUS } from '@/utils/styleTokens';
@@ -40,6 +41,8 @@ import { ShoppingCartIcon } from '@/shared/components/icon';
 import { useAccess } from '@/context/AccessContext';
 import { todayLocalISO, formatDateID } from '@/utils/dateOnly';
 import '@/css/Header.css';
+import { useLocation, useNavigate } from 'react-router-dom';   // 
+import { idempiereApi, fkId, fkLabel } from '@/api/idempiereApi';
 
 const INVOICE_CONFIG = { DESCRIPTION: 'Purchase Invoice via Web' };
 
@@ -62,9 +65,17 @@ const VendorInvoiceContainer = () => {
   const [attachOpen, setAttachOpen] = useState(false);
   const att = useAttachments('c_invoice', null);   // Invoice baru: belum ada recordId, file di-stage dulu
   const attachCount = att.staged.length + att.existing.length;
-  
+  const descEditedRef = useRef(false);   // true setelah user mengetik manual
+  const orderDescRef = useRef(new Map());   // C_Order_ID → { Description }
   const searchRef = useRef(null);
   const alert = (message, title = 'Perhatian') => setDialog({ isOpen: true, title, message });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const editInvoice = location.state?.editInvoice ?? null;
+  const editInvoiceId = editInvoice ? (editInvoice.id ?? editInvoice.C_Invoice_ID) : null;
+  const isEditMode = !!editInvoiceId;
+  const [editLoading, setEditLoading] = useState(false);
+  const editLoadedRef = useRef(false);   // cegah load ganda (StrictMode)
 
   
   const { cart, addItems, removeItem, updateQty, updatePrice, clearCart, totalItems, totalAmount, vendorGroups } = useInvoiceCart();
@@ -123,11 +134,108 @@ const VendorInvoiceContainer = () => {
     init();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (cart.length === 0) {
+      descEditedRef.current = false;
+      setDescription('');
+      return;
+    }
+    if (descEditedRef.current) return;   // user sudah mengetik manual → jangan timpa
+  
+    const orderIds = [...new Set(cart.map(i => String(i.C_Order_ID)))];
+    const orders = orderIds.map(id => orderDescRef.current.get(id)).filter(Boolean);
+    setDescription(buildInvoiceDescription(orders));
+  }, [cart]);
 
+  useEffect(() => {
+    if (!editInvoiceId || editLoadedRef.current) return;
+    editLoadedRef.current = true;
+  
+    (async () => {
+      setEditLoading(true);
+      try {
+        const header = await idempiereApi(
+          `/models/c_invoice/${editInvoiceId}` +
+          `?$select=DocumentNo,DateInvoiced,Description,POReference,C_BPartner_ID,C_BPartner_Location_ID`
+        );
+        const linesRes = await idempiereApi(
+          `/models/c_invoiceline?$filter=C_Invoice_ID eq ${editInvoiceId}` +
+          `&$select=C_InvoiceLine_ID,C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyInvoiced,PriceEntered,Description` +
+          `&$orderby=Line`
+        );
+        const invLines = Array.isArray(linesRes?.records) ? linesRes.records : [];
+  
+        // C_Order_ID & nomor PO diambil dari order line asal
+        const olIds = [...new Set(invLines.map(l => fkId(l.C_OrderLine_ID)).filter(Boolean))];
+        const orderByLine = new Map();
+        if (olIds.length) {
+          const olRes = await idempiereApi(
+            `/models/c_orderline?$filter=${olIds.map(id => `C_OrderLine_ID eq ${id}`).join(' or ')}` +
+            `&$select=C_OrderLine_ID,C_Order_ID`
+          );
+          (olRes?.records || []).forEach(ol =>
+            orderByLine.set(String(ol.id ?? ol.C_OrderLine_ID), ol.C_Order_ID));
+        }
+  
+        const vendorId   = fkId(header.C_BPartner_ID);
+        const vendorName = fkLabel(header.C_BPartner_ID) || '';
+        const locationId = fkId(header.C_BPartner_Location_ID);
+  
+        const items = invLines.map(l => {
+          const orderRef = orderByLine.get(String(fkId(l.C_OrderLine_ID)));
+          return {
+            C_OrderLine_ID: fkId(l.C_OrderLine_ID),
+            C_Order_ID: fkId(orderRef),
+            OrderDocumentNo: fkLabel(orderRef) || '',
+            M_Product_ID: fkId(l.M_Product_ID),
+            Name: fkLabel(l.M_Product_ID),
+            C_UOM_ID: fkId(l.C_UOM_ID),
+            UomName: fkLabel(l.C_UOM_ID) || '',
+            Qty: parseFloat(l.QtyEntered || 0),
+            QtyEntered: parseFloat(l.QtyEntered || 0),
+            QtyOrdered: parseFloat(l.QtyInvoiced || 0),   // base qty → QtyInvoiced
+            Price: parseFloat(l.PriceEntered || 0),
+            C_BPartner_ID: vendorId,
+            VendorName: vendorName,
+            C_BPartner_Location_ID: locationId,
+          };
+        });
+  
+        // Set SEBELUM addItems agar effect auto-deskripsi tidak menimpa
+        descEditedRef.current = true;
+        setDescription(header.Description || '');
+        setPoReference(header.POReference || '');
+        if (header.DateInvoiced) setDateInvoiced(String(header.DateInvoiced).slice(0, 10));
+        addItems(items);
+      } catch (err) {
+        alert('Gagal memuat invoice untuk diedit: ' + err.message, 'Error');
+      } finally {
+        setEditLoading(false);
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editInvoiceId]);
   const openPODetail  = useCallback((po) => { setSelectedPO(po); setDetailOpen(true); }, []);
   const closePODetail = useCallback(() => { setDetailOpen(false); setSelectedPO(null); }, []);
-  const handleAddLines  = useCallback((chosenLines) => addItems(chosenLines), [addItems]);
+  //const handleAddLines  = useCallback((chosenLines) => addItems(chosenLines), [addItems]);
+  const handleAddLines = useCallback((chosenLines) => {
+    chosenLines.forEach(l => {
+      orderDescRef.current.set(String(l.C_Order_ID), { Description: l.OrderDescription });
+    });
+    addItems(chosenLines);
+  }, [addItems]);
   const handleClearCart = useCallback(() => { clearCart(); setDescription(''); setDateInvoiced(todayLocalISO()); att.clearStaged(); }, [clearCart, att]);
+  const cancelEditMode = useCallback(() => {
+    editLoadedRef.current = false;
+    descEditedRef.current = false;
+    clearCart();
+    att.clearStaged();
+    setDescription('');
+    setPoReference('');
+    setDateInvoiced(todayLocalISO());
+    navigate('/vendor-invoice', { replace: true, state: {} });
+    fetchPOs('', { excludeInvoiceId: null });   // muat ulang tanpa pengecualian invoice yang tadi diedit
+  }, [clearCart, att, navigate, fetchPOs]);
 
   // Kalau ada lampiran yang gagal diunggah, tampilkan peringatan DULU dan tunda
   // success modal sampai dialog ditutup (pola sama dgn PurchasingContainer).
@@ -203,7 +311,11 @@ const VendorInvoiceContainer = () => {
     setDateInvoiced(todayLocalISO());
     fetchPOs(searchValue);
   };
-
+  const handleDescriptionChange = useCallback((v) => {
+    descEditedRef.current = true;
+    setDescription(v);
+  }, []);
+  
   // Tanggal selain hari ini sengaja ditampilkan di ringkasan cart supaya tidak terlewat sebelum submit.
   const isNotToday = dateInvoiced !== todayLocalISO();
   const cartSummaryRight =
@@ -287,7 +399,30 @@ const VendorInvoiceContainer = () => {
           }}
         />
       </div>
-
+      {/* ── Banner Edit Mode ─────────────────────────────────────────────── */}
+      {isEditMode && (
+        <div style={{
+          backgroundColor: '#fff3e0', borderBottom: '1px solid #f57c00',
+          padding: '8px 16px', fontSize: '13px', flexShrink: 0,
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          flexWrap: 'wrap', gap: '8px',
+        }}>
+          <span>
+            ✏️ <strong>Mode Edit</strong> — Purchase Invoice Draft: {editInvoice.DocumentNo || editInvoiceId}
+            {editLoading ? ' — memuat...' : ''}
+          </span>
+          <button
+            onClick={cancelEditMode}
+            disabled={editLoading || invoiceSubmitting || paymentSubmitting}
+            style={{
+              background: 'none', border: '1px solid #f57c00', color: '#f57c00',
+              borderRadius: '4px', padding: '3px 10px', cursor: 'pointer', fontSize: '12px',
+            }}
+          >
+            Batalkan Edit
+          </button>
+        </div>
+      )}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
@@ -361,14 +496,14 @@ const VendorInvoiceContainer = () => {
             totalItems={totalItems} totalAmount={totalAmount} summaryRight={cartSummaryRight}
             onSubmit={canSubmitInvoice ? () => setSubmitModalOpen(true) : undefined}
             isSubmitting={invoiceSubmitting || paymentSubmitting}
-            description={description} onDescriptionChange={canSubmitInvoice ? setDescription : undefined}
+            description={description} onDescriptionChange={canSubmitInvoice ? handleDescriptionChange : undefined}            
             descriptionPlaceholder={INVOICE_CONFIG.DESCRIPTION}
             poReference={poReference}
             onPoReferenceChange={setPoReference}
           />
         )}
       </div>
-
+      
       {!isDesktop && totalItems > 0 && !cartOpen && (
         <CartFab count={totalItems} label="Daftar Tagihan" icon="🧾" onClick={() => setCartOpen(true)} />
       )}
@@ -381,7 +516,7 @@ const VendorInvoiceContainer = () => {
           totalItems={totalItems} totalAmount={totalAmount} summaryRight={cartSummaryRight}
           onSubmit={canSubmitInvoice ? () => setSubmitModalOpen(true) : undefined}
           isSubmitting={invoiceSubmitting || paymentSubmitting}
-          description={description} onDescriptionChange={canSubmitInvoice ? setDescription : undefined}
+          description={description} onDescriptionChange={canSubmitInvoice ? handleDescriptionChange : undefined}
           descriptionPlaceholder={INVOICE_CONFIG.DESCRIPTION}
           poReference={poReference}
           onPoReferenceChange={setPoReference}
