@@ -1,20 +1,22 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    PageHeader, 
+import {
+    PageHeader,
     DataTable,
     WorkflowProgressButton,
 } from "@/shared/components";
 
 import {
-    STATUS_FILTERS, 
-    StatusBadge, 
-    buildStatusCondition, 
+    STATUS_FILTERS,
+    StatusBadge,
+    normalizeStatus,
+    buildStatusCondition,
 } from "@/utils/docStatus";
 
 import { idempiereApi } from "@/api/idempiereApi";
-import { generateInvoicePDF } from "@/features/purchasing/invoice/utils/generateInvoicePDF";
+import InvoicePreviewModal from "@/features/purchasing/invoice/components/InvoicePreviewModal";
 import { useOrgInfo } from "@/shared/hooks/useOrgInfo";
+import { PreviewIcon } from "@/shared/components/icon";
 
 import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
@@ -23,86 +25,81 @@ import "@/App.css";
 
 /** ─────────────────────────────────────────────────────────────────────────────
  * VendorInvoiceList.jsx
- * GET /api/v1/models/ad_table?$select=AD_Table_ID&$filter=TableName eq 'C_Order'
+ * Daftar Purchase Invoice (C_Invoice, IsSOTrx = false).
+ * Konsep sama dengan PurchasingList.jsx:
+ *  - Date From default awal bulan berjalan
+ *  - Checkbox "Tampilkan Semua User"
+ *  - Preview dokumen lewat modal (bukan download langsung)
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
 const VendorInvoiceList = () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    const todayStr        = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const firstOfMonthStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`;
 
     const [invoices, setInvoices]             = useState([]);
-    const [loading, setLoading]           = useState(false);
-    const [search, setSearch]             = useState("");
-    const [offset, setOffset]             = useState(0);
-    const [totalRecords, setTotalRecords] = useState(0);
-    const [statusFilter, setStatusFilter] = useState("ALL");
+    const [loading, setLoading]               = useState(false);
+    const [search, setSearch]                 = useState("");
+    const [offset, setOffset]                 = useState(0);
+    const [totalRecords, setTotalRecords]     = useState(0);
+    const [statusFilter, setStatusFilter]     = useState("ALL");
     const [totalAmountAll, setTotalAmountAll] = useState(null);
-    const [downloadingId, setDownloadingId] = useState(null);
-    const [startDate, setStartDate]       = useState(todayStr);
-    const [endDate, setEndDate]           = useState(todayStr);
-    const pageSize                        = 10;
-    const navigate                        = useNavigate();
-    const { orgInfo }                     = useOrgInfo();
+    const [previewInvoice, setPreviewInvoice] = useState(null);   // Invoice yang sedang di-preview
+    const [startDate, setStartDate]           = useState(firstOfMonthStr);
+    const [endDate, setEndDate]               = useState(todayStr);
+    const [showAllOption, setShowAllOption]   = useState("N");
+    const pageSize                            = 10;
+    const navigate                            = useNavigate();
+    const { orgInfo }                         = useOrgInfo();
 
+    // --- Pilihan baris untuk aksi massal Close/Void ---
     const [selected, setSelected] = useState(() => new Map());
-        const toDocItem = (i) => ({ id: i._invoiceId, documentNo: i.DocumentNo, status: i._status });
-        const toggleSelect = (i) =>
-            setSelected((prev) => {
-                const next = new Map(prev);
-                if (next.has(i._invoiceId)) next.delete(i._invoiceId);
-                else next.set(i._invoiceId, toDocItem(i));
-                return next;
-            });
-        const handleDocActionDone = () => {
-            setSelected(new Map());
-            fetchInvoices();
-            fetchTotalAmount();
-        };
-    
+    const toDocItem = (i) => ({ id: i._invoiceId, documentNo: i.DocumentNo, status: i._status });
+    const toggleSelect = (i) =>
+        setSelected((prev) => {
+            const next = new Map(prev);
+            if (next.has(i._invoiceId)) next.delete(i._invoiceId);
+            else next.set(i._invoiceId, toDocItem(i));
+            return next;
+        });
+    const handleDocActionDone = () => {
+        setSelected(new Map());
+        fetchInvoices();
+        fetchTotalAmount();
+    };
 
     const getStatusLabel = (status) => {
         const map = { DR: "Draft", IP: "In Progress", CO: "Completed", CL: "Closed", VO: "Voided", RE: "Reversed", NA: "Ditolak" };
         return map[status] || status;
     };
 
-    const getStatusColor = (status) => {
-        const map = { DR: "#f57c00", CO: "#19cc22", CL: "#37474f", VO: "#f81010", IP: "#1565c0", NA: "#c62828" };
-        return map[status] || "#555";
-    };
-    const [showAllOption, setShowAllOption] = useState('N');
-    
     const buildFilterClause = useCallback((loginUserId) => {
-            // Array untuk menampung semua kondisi filter
-            const conditions = [
-                `IsSOTrx eq false`,
-                `Created ge ${startDate}T00:00:00Z`,
-                `Created le ${endDate}T23:59:59Z`
-            ];
-    
-            // Kondisi IF: Hanya tambahkan CreatedBy jika opsi tampilkan semua BUKAN 'Y'
-            if (showAllOption !== 'Y' && loginUserId) {
-                conditions.unshift(`CreatedBy eq ${loginUserId}`);
-            }
-    
-            // Filter Search
-            if (search) {
-                conditions.push(`contains(tolower(DocumentNo),'${search.toLowerCase()}')`);
-            }
-    
-            // Filter Status
-            if (statusFilter && statusFilter !== "ALL") {
-                conditions.push(`DocStatus eq '${statusFilter}'`);
-            }
-            const statusCond = buildStatusCondition(statusFilter);
-            if (statusCond) conditions.push(statusCond);
-    
-            // Gabungkan semua kondisi dengan kata ' and '
-            return conditions.join(' and ');
+        const conditions = [
+            `IsSOTrx eq false`,
+            `Created ge ${startDate}T00:00:00Z`,
+            `Created le ${endDate}T23:59:59Z`
+        ];
+
+        // CreatedBy hanya dipakai jika "Tampilkan Semua User" TIDAK dicentang
+        if (showAllOption !== "Y" && loginUserId) {
+            conditions.unshift(`CreatedBy eq ${loginUserId}`);
+        }
+
+        if (search) {
+            conditions.push(`contains(tolower(DocumentNo),'${search.toLowerCase()}')`);
+        }
+
+        if (statusFilter && statusFilter !== "ALL") {
+            conditions.push(`DocStatus eq '${statusFilter}'`);
+        }
+        const statusCond = buildStatusCondition(statusFilter);
+        if (statusCond) conditions.push(statusCond);
+
+        return conditions.join(" and ");
     }, [search, startDate, endDate, statusFilter, showAllOption]);
-        
-    // Invoice bersifat sentral (tidak scoped ke 1 gudang), tapi tetap
-    // hanya menampilkan Invoice yang dibuat oleh user yang sedang login — sama
-    // seperti perilaku RequisitionList.jsx untuk FPB.
+
     const fetchInvoices = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
         if (!loginUserId) return;
@@ -128,16 +125,15 @@ const VendorInvoiceList = () => {
         }
     }, [offset, buildFilterClause]);
 
-    // Fetch total GrandTotal seluruh halaman (bukan cuma TotalLines seperti
-    // di Requisition) — hanya dipicu saat filter berubah, bukan saat ganti halaman.
+    // Total GrandTotal seluruh halaman — hanya dipicu saat filter berubah,
+    // bukan saat ganti halaman.
     const fetchTotalAmount = useCallback(async () => {
         const loginUserId = localStorage.getItem("AD_User_ID");
         if (!loginUserId) return;
 
-        setTotalAmountAll(null); // reset saat filter berubah
+        setTotalAmountAll(null);
         try {
             const filterClause = buildFilterClause(loginUserId);
-
             const res = await idempiereApi(
                 `/models/c_invoice` +
                 `?$filter=${filterClause}` +
@@ -171,17 +167,14 @@ const VendorInvoiceList = () => {
         } catch {
             cleanInvoice = raw;
         }
-        // ⚠️ VendorInvoiceContainer.jsx saat ini belum mengonsumsi state.editOrder
-        // ini (belum ada mode edit draft PI) — navigasi tetap disiapkan di
-        // sini supaya UI konsisten dengan RequisitionList.jsx, tapi perlu
-        // ditambahkan handling-nya di PurchasingContainer kalau fitur edit
-        // draft PO memang dibutuhkan.
+        // ⚠️ VendorInvoiceContainer.jsx saat ini belum mengonsumsi state.editInvoice
+        // (belum ada mode edit draft PI) — navigasi tetap disiapkan agar UI konsisten
+        // dengan PurchasingList.jsx.
         navigate("/vendor-invoice", { state: { editInvoice: cleanInvoice } });
     };
 
-    const fmtRp = (n) => ` ${Math.round(n || 0).toLocaleString("id-ID")}`;
+    const fmtRp = (n) => `${Math.round(n || 0).toLocaleString("id-ID")}`;
 
-    // Format total seluruh halaman dari state (null = sedang loading)
     const totalAmountFormatted = totalAmountAll === null
         ? "Menghitung..."
         : fmtRp(totalAmountAll);
@@ -194,28 +187,15 @@ const VendorInvoiceList = () => {
         { key: "DocStatus", label: "Status", align: "center" },
     ];
 
-    const handleDownload = async (invoice) => {
-        const invoiceId = invoice._invoiceId ?? invoice.id;
-        setDownloadingId(invoiceId);
-        try {
-            await generateInvoicePDF(invoiceId, invoice.DocumentNo, orgInfo);
-        } catch (err) {
-            console.error("Failed to generate PDF:", err.message);
-            alert("Failed to create PDF Document");
-        } finally {
-            setDownloadingId(null);
-        }
-    };
-
     const tableData = invoices.map((invoice) => {
         const invoiceId = invoice.id ?? invoice.C_Invoice_ID;
-        const status  = invoice.DocStatus?.id ?? invoice.DocStatus ?? "DR";
+        const status    = normalizeStatus(invoice.DocStatus);
 
         return {
             ...invoice,
-            _raw:      invoice,
-            _invoiceId:  invoiceId,
-            _status:   status,
+            _raw:       invoice,
+            _invoiceId: invoiceId,
+            _status:    status,
             DocumentNo: invoice.DocumentNo || `#${invoiceId}`,
             DateInvoiced: invoice.DateInvoiced
                 ? new Date(invoice.DateInvoiced).toLocaleDateString("id-ID")
@@ -231,20 +211,18 @@ const VendorInvoiceList = () => {
     const actionRenderer = (item) => {
         const isEditDisabled = !["DR", "NA"].includes(item._status);
         const editTitle = item._status === "NA"
-            ? "Revise and resubmit for approval."
-            : "Edit Document";
-        const isDownloading = downloadingId === item._invoiceId;
-        const isDownloadDisabled = item._status !== "CO" || isDownloading; // ⬅️ hanya aktif saat Completed
+            ? "Revisi & ajukan ulang untuk approval"
+            : "Edit Dokumen";
 
         return (
-            <div style={{ display: "flex", gap: "6px" }}>
+            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                 <input
                     type="checkbox"
                     checked={selected.has(item._invoiceId)}
                     disabled={getAvailableActions("C_Invoice", item._status).length === 0}
                     onChange={() => toggleSelect(item)}
                     title="Pilih untuk aksi massal Close/Void"
-                    style={{ width: "16px", height: "16px" }}
+                    style={{ width: "16px", height: "16px", cursor: "pointer" }}
                 />
                 <button
                     onClick={() => !isEditDisabled ? handleEdit(item) : null}
@@ -255,28 +233,21 @@ const VendorInvoiceList = () => {
                         cursor:          !isEditDisabled ? "pointer"  : "not-allowed",
                         opacity:         !isEditDisabled ? 1          : 0.6,
                     }}
-                    title={isEditDisabled ? `Status ${getStatusLabel(item._status)} can't change` : editTitle}
+                    title={isEditDisabled ? `Status ${getStatusLabel(item._status)} tidak dapat diubah` : editTitle}
                 >
-                    {item._status === "NA" ? "🔁 Revised" : "✏️ Edit"}
+                    {item._status === "NA" ? "🔁 Revisi" : "✏️ Edit"}
                 </button>
 
+                {/* Preview Invoice (modal) — bisa untuk semua status, termasuk Draft */}
                 <button
-                    onClick={() => !isDownloadDisabled ? handleDownload(item) : null}
-                    disabled={isDownloadDisabled}
-                    style={{
-                        ...styles.editBtn,
-                        backgroundColor: isDownloadDisabled ? "#ccc" : "#546e7a",
-                        cursor:          isDownloadDisabled ? "not-allowed" : "pointer",
-                        opacity:         isDownloadDisabled ? 0.6 : 1,
-                    }}
-                    title={
-                        item._status !== "CO"
-                            ? `Download ready only for Completed Document`
-                            : "Download Document"
-                    }
+                    onClick={() => setPreviewInvoice(item)}
+                    style={{ ...styles.editBtn, backgroundColor: "#00897b", cursor: "pointer" }}
+                    title="Preview dokumen Invoice"
                 >
-                    {isDownloading ? "⏳ ..." : "⬇️ Download"}
+                    <PreviewIcon />
+                    <span>Preview</span>
                 </button>
+
                 <WorkflowProgressButton
                     tableName="C_Invoice"
                     recordId={item._invoiceId}
@@ -303,10 +274,17 @@ const VendorInvoiceList = () => {
         setEndDate(val);
         setOffset(0);
     };
+
     const handleFilterChange = (val) => {
         setStatusFilter(val);
         setOffset(0);
     };
+
+    const handleShowAllChange = (checked) => {
+        setShowAllOption(checked ? "Y" : "N");
+        setOffset(0);
+    };
+
     return (
         <div style={styles.cardContainer}>
 
@@ -329,7 +307,7 @@ const VendorInvoiceList = () => {
                             onClick={() => navigate("/vendor-invoice")}
                             style={styles.newBtn}
                         >
-                            + New Transactions 
+                            + New Transactions
                         </button>
                     </div>
                 }
@@ -337,7 +315,7 @@ const VendorInvoiceList = () => {
 
             <div style={styles.dateFilterRow}>
                 <div style={styles.dateField}>
-                    <label style={styles.dateLabel}>Date from</label>
+                    <label style={styles.dateLabel}>Dari Tanggal</label>
                     <input
                         type="date"
                         value={startDate}
@@ -346,8 +324,9 @@ const VendorInvoiceList = () => {
                         style={styles.dateInput}
                     />
                 </div>
+
                 <div style={styles.dateField}>
-                    <label style={styles.dateLabel}>Date To</label>
+                    <label style={styles.dateLabel}>Sampai Tanggal</label>
                     <input
                         type="date"
                         value={endDate}
@@ -356,19 +335,42 @@ const VendorInvoiceList = () => {
                         style={styles.dateInput}
                     />
                 </div>
+
+                <div style={styles.dateFieldCheckbox}>
+                    <label style={styles.checkboxLabel}>
+                        <input
+                            type="checkbox"
+                            checked={showAllOption === "Y"}
+                            onChange={(e) => handleShowAllChange(e.target.checked)}
+                            style={{ width: "16px", height: "16px", cursor: "pointer" }}
+                        />
+                        Tampilkan Semua User
+                    </label>
+                </div>
             </div>
 
-            <DataTable
-                columns={columns}
-                data={tableData}
-                loading={loading}
-                offset={offset}
-                pageSize={pageSize}
-                totalRecords={totalRecords}
-                onPageChange={(newOffset) => setOffset(newOffset)}
-                renderActions={actionRenderer}
-                summaryRow={{ columnKey: "GrandTotal", value: totalAmountFormatted, label: "Total Semua" }}
-            />
+            {/* Container tabel responsif agar tidak terpotong di layar kecil */}
+            <div style={styles.tableResponsiveContainer}>
+                <DataTable
+                    columns={columns}
+                    data={tableData}
+                    loading={loading}
+                    offset={offset}
+                    pageSize={pageSize}
+                    totalRecords={totalRecords}
+                    onPageChange={(newOffset) => setOffset(newOffset)}
+                    renderActions={actionRenderer}
+                    summaryRow={{ columnKey: "GrandTotal", value: totalAmountFormatted, label: "Total Semua" }}
+                />
+            </div>
+
+            {previewInvoice && (
+                <InvoicePreviewModal
+                    invoice={previewInvoice}
+                    orgInfo={orgInfo}
+                    onClose={() => setPreviewInvoice(null)}
+                />
+            )}
         </div>
     );
 };
