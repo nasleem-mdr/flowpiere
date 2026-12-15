@@ -12,9 +12,9 @@ import {
     buildStatusCondition, 
 } from "@/utils/docStatus";
 
-import { LogoSMAMerahHitam } from "@/shared/components/icon";
 import { idempiereApi } from "@/api/idempiereApi";
-import { renderDocumentPDF } from "@/utils/pdf/renderDocumentPDF";
+import { generateInvoicePDF } from "@/features/purchasing/invoice/utils/generateInvoicePDF";
+import { useOrgInfo } from "@/shared/hooks/useOrgInfo";
 
 import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
@@ -26,8 +26,6 @@ import "@/App.css";
  * GET /api/v1/models/ad_table?$select=AD_Table_ID&$filter=TableName eq 'C_Order'
  * ─────────────────────────────────────────────────────────────────────────────
  */
-
-const C_INVOICE_AD_TABLE_ID = 318; 
 
 const VendorInvoiceList = () => {
     const todayStr = new Date().toISOString().split("T")[0];
@@ -44,6 +42,7 @@ const VendorInvoiceList = () => {
     const [endDate, setEndDate]           = useState(todayStr);
     const pageSize                        = 10;
     const navigate                        = useNavigate();
+    const { orgInfo }                     = useOrgInfo();
 
     const [selected, setSelected] = useState(() => new Map());
         const toDocItem = (i) => ({ id: i._invoiceId, documentNo: i.DocumentNo, status: i._status });
@@ -129,25 +128,6 @@ const VendorInvoiceList = () => {
         }
     }, [offset, buildFilterClause]);
 
-    const svgToPngDataUrl = (svgString, width, height) => {
-        return new Promise((resolve, reject) => {
-            const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
-            const url = URL.createObjectURL(svgBlob);
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement("canvas");
-                canvas.width = width * 2;  // 2x untuk hasil lebih tajam di PDF
-                canvas.height = height * 2;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                URL.revokeObjectURL(url);
-                resolve(canvas.toDataURL("image/png"));
-            };
-            img.onerror = reject;
-            img.src = url;
-        });
-    };
-
     // Fetch total GrandTotal seluruh halaman (bukan cuma TotalLines seperti
     // di Requisition) — hanya dipicu saat filter berubah, bukan saat ganti halaman.
     const fetchTotalAmount = useCallback(async () => {
@@ -214,77 +194,11 @@ const VendorInvoiceList = () => {
         { key: "DocStatus", label: "Status", align: "center" },
     ];
 
-   const generateInvoicePDF = async (invoiceId, documentNo) => {
-    const header = await idempiereApi(
-        `/models/c_invoice/${invoiceId}` +
-        `?$select=DocumentNo,DateInvoiced,Description,DocStatus,AD_Org_ID,CreatedBy,C_BPartner_ID,GrandTotal`
-    );
-
-    const linesRes = await idempiereApi(
-        `/models/c_invoiceline` +
-        `?$filter=C_Invoice_ID eq ${invoiceId}` +
-        `&$select=Line,M_Product_ID,QtyEntered,C_UOM_ID,PriceActual,LineNetAmt,Description` +
-        `&$orderby=Line`
-    );
-    const lines = linesRes.records || [];
-
-    const historyRes = await idempiereApi(
-        `/models/ad_wf_eventaudit` +
-        `?$filter=AD_Table_ID eq ${C_INVOICE_AD_TABLE_ID} and Record_ID eq ${invoiceId}` +
-        `&$select=AD_WF_Node_ID,AD_User_ID,Updated` +
-        `&$orderby=Updated asc`
-    );
-
-    const history = (historyRes.records || [])
-        .filter(h => !["(start)", "(docauto)", "(completedocument)"].includes((h.AD_WF_Node_ID?.identifier || "").toLowerCase()))
-        .map(h => ({
-            nodeName: h.AD_WF_Node_ID?.identifier || "-",
-            userName: h.AD_User_ID?.identifier || "-",
-            date: new Date(h.Updated).toLocaleDateString("id-ID"),
-        }));
-
-    const statusMap = { DR: "Draft", IP: "Dalam Proses Approval", CO: "Selesai / Disetujui", CL: "Ditutup", VO: "Dibatalkan", RE: "Ditolak" };
-    const statusCode = header.DocStatus?.id ?? header.DocStatus;
-
-    await renderDocumentPDF({
-        title: "PURCHASE INVOICE (PI)",
-        subtitle: "Dokumen ini sah dengan histori approval terlampir",
-        logo: <LogoSMAMerahHitam />,
-        infoLeft: [
-            ["No. Dokumen", ": " + header.DocumentNo],
-            ["Vendor", ": " + (header.C_BPartner_ID?.identifier || "-")],
-            ["Keterangan", ": " + (header.Description || "-")],
-        ],
-        infoRight: [
-            ["Tanggal", ": " + new Date(header.DateInvoiced).toLocaleDateString("id-ID")],
-            ["Departemen", ": " + (header.AD_Org_ID?.identifier || "-")],
-            ["Status", ": " + (statusMap[statusCode] || statusCode)],
-            ["Grand Total", ": " + fmtRp(header.GrandTotal)],
-        ],
-        table: {
-            head: [["No", "Nama Barang", "Qty", "UOM", "Harga", "Line Amount"]],
-            body: lines.map((l, idx) => [
-                idx + 1,
-                l.M_Product_ID?.identifier || "-",
-                l.QtyEntered,
-                l.C_UOM_ID?.identifier || "-",
-                fmtRp(l.PriceActual),
-                fmtRp(l.LineNetAmt),
-            ]),
-        },
-        history,
-        verifyUrl: `https://192.168.0.126:8432/view/invoice/${header.uid}`,
-        verifyCaption: "Scan untuk verifikasi keaslian & status approval dokumen {documentNo}",
-        filenamePrefix: "PI",
-        documentNo: header.DocumentNo,
-    });
-};
     const handleDownload = async (invoice) => {
         const invoiceId = invoice._invoiceId ?? invoice.id;
         setDownloadingId(invoiceId);
         try {
-            const token = localStorage.getItem("token");
-            await generateInvoicePDF(invoiceId, invoice.DocumentNo, token);
+            await generateInvoicePDF(invoiceId, invoice.DocumentNo, orgInfo);
         } catch (err) {
             console.error("Failed to generate PDF:", err.message);
             alert("Failed to create PDF Document");
