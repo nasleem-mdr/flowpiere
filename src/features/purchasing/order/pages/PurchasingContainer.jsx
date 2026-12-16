@@ -472,7 +472,7 @@ useEffect(() => {
         // ── Ambil semua line PO ini ──────────────────────────────────────
         const linesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${orderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description,M_RequisitionLine_ID`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,LineNetAmt,Description,M_RequisitionLine_ID`
         );
         const lines = Array.isArray(linesRes.records) ? linesRes.records : [];
         if (lines.length === 0) {
@@ -555,6 +555,10 @@ useEffect(() => {
           // "Ref. FPB Line #N" hanya dipakai otomatis saat submit kalau user
           // tidak mengisi catatan (usePurchaseOrderSubmit), jadi bukan
           // catatan user — dibuang di sini supaya kolom catatan tetap kosong.
+          const net = parseFloat(line.LineNetAmt ?? 0);
+          const price = parseFloat(line.PriceEntered ?? line.PriceActual ?? 0);
+          ...
+          ...(Math.abs(net - qtyEntered * price) > 0.005 ? { LineTotal: net } : {}),
           const lineDesc    = String(line.Description || '')
             .replace(/(?:^|\s*\|\s*)Ref\. FPB Line #\d+\s*$/, '')
             .trim();
