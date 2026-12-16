@@ -153,6 +153,7 @@ const POCartPanel = ({
                     onLineDescriptionChange={onLineDescriptionChange}
                     onProductSubstitute={onProductSubstitute}
                     onProductRevert={onProductRevert}
+                    onLineTotalChange={onLineTotalChange}
                   />
                 ))}
               </div>
