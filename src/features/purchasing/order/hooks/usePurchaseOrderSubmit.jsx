@@ -425,7 +425,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         // ── Ambil lines lama (dengan detail lengkap, utk matching & compare) ─
         const oldLinesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${editOrderId}` +
-          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,Description,M_RequisitionLine_ID`
+          `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,LineNetAmt,Description,M_RequisitionLine_ID`
         );
         const oldLines = Array.isArray(oldLinesRes.records) ? oldLinesRes.records : [];
 
@@ -437,6 +437,12 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         // Material Requirement Planning) sama sekali.
         const oldLineByProduct = new Map();
         const oldLineDataById  = new Map();
+        const oldNet = parseFloat(oldData?.LineNetAmt ?? 0);
+        const newNet = lineAmount(item);
+        
+        const isUnchanged =
+          /* kondisi lama ... */ &&
+          Math.abs(oldNet - newNet) < 0.005;
         oldLines.forEach(l => {
           const lineId    = l.id ?? l.C_OrderLine_ID;
           const productId = fkId(l.M_Product_ID) ?? l.M_Product_ID?.id;
