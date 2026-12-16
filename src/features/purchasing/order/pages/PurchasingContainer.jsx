@@ -169,7 +169,7 @@ const PurchasingContainer = () => {
   const { products, loading: productsLoading, fetchProducts, search, searchValue, setSearchValue } = useProductSearch();
   const {
     cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor, updateProduct, updateDescription,
-    clearCart, totalItems, totalAmount, vendorGroups,
+    clearCart, totalItems, totalAmount, vendorGroups, updateLineTotal,
   } = usePOCart();
   const { fetchDefaultVendor } = useProductVendorInfo();
   const { searchSubstituteProducts, substituteLine } = useRequisitionsForPO();
