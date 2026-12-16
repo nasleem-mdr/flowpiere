@@ -71,6 +71,7 @@ import { useUomConversion } from '@/shared/hooks/useUomConversion';
 import { resolveCurrencyIso } from '@/utils/currency'; 
 import { triggerPurchasingRefresh } from '@/features/purchasing/order/hooks/usePurchasingNotification';
 import { todayLocalISO, isDateOnly } from '@/utils/dateOnly';
+import { lineAmount, round10 } from '@/utils/lineAmount';
 
 const AD_TABLE_C_ORDER = 259;
 
@@ -199,10 +200,17 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   // (baris baru) maupun UPDATE (baris lama yang produknya masih sama, cuma
   // qty/harga/uom yang mungkin berubah).
   const buildLinePayload = useCallback(async (item) => {
-    const qtyEntered   = parseFloat(item.Qty || 0);
-    const priceEntered = parseFloat(item.Price || 0);
-    const qtyOrdered   = await resolveQtyOrdered(item, qtyEntered);
-    const priceActual  = qtyOrdered > 0 ? (priceEntered * qtyEntered) / qtyOrdered : priceEntered;
+    const qtyEntered = parseFloat(item.Qty || 0);
+    const qtyOrdered = await resolveQtyOrdered(item, qtyEntered);
+    const hasTotal   = item.LineTotal != null && Number.isFinite(Number(item.LineTotal));
+    const lineTotal  = hasTotal ? Number(item.LineTotal) : null;
+  
+    const priceEntered = hasTotal && qtyEntered > 0
+      ? round10(lineTotal / qtyEntered)
+      : parseFloat(item.Price || 0);
+    const priceActual = qtyOrdered > 0
+      ? (hasTotal ? round10(lineTotal / qtyOrdered) : (priceEntered * qtyEntered) / qtyOrdered)
+      : priceEntered;    
     const lineDescription = buildLineDescription(item);
     return {
       C_UOM_ID:     { id: parseInt(item.C_UOM_ID) },
