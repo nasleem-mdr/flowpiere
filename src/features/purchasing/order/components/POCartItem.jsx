@@ -3,6 +3,8 @@ import QtyStepper from '@/shared/components/common/QtyStepper';
 import UomSelector from '@/shared/components/product/UomSelector';  
 import { COLOR, RADIUS } from '@/utils/styleTokens';
 import { formatCurrency } from '@/utils/currency';
+import LineTotalInput from './LineTotalInput';
+import { lineAmount } from '@/utils/lineAmount';
 
 //const fmtRp = (n) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
 
@@ -141,9 +143,16 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
           }}
         />
       )}
-
       <div style={{ textAlign: 'right', marginTop: '6px', fontSize: '12px', fontWeight: 700, color: COLOR.textDk }}>
-        = {formatCurrency(lineAmount)}
+            {onLineTotalChange ? (
+              <LineTotalInput
+                value={lineAmount(item)}
+                edited={item.LineTotal != null}
+                onCommit={(n) => onLineTotalChange(itemKey, n)}
+              />
+            ) : (
+              formatCurrency(lineAmount(item))
+            )}
       </div>
     </div>
   );
