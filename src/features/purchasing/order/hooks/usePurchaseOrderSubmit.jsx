@@ -605,7 +605,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           vendorName,
           date: new Date().toLocaleString('id-ID'),
           items: [...cart],
-          total: cart.reduce((s, i) => s + i.Qty * (i.Price || 0), 0),
+          total: cart.reduce((s, i) => s + lineAmount(i),          
           attachmentFailures: editAttachFailures,
         });
         editAttachFailures.forEach(f => attachmentFailures.push({ documentNo: docNo, vendorName, ...f }));
@@ -679,7 +679,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             vendorName,
             date: new Date().toLocaleString('id-ID'),
             items,
-            total: items.reduce((s, i) => s + i.Qty * (i.Price || 0), 0),
+            total: items.reduce((s, i) => s + lineAmount(i),
             attachmentFailures: poAttachFailures,
           });
           poAttachFailures.forEach(f => attachmentFailures.push({ documentNo: docNo, vendorName, ...f }));
