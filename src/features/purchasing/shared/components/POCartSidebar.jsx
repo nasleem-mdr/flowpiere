@@ -156,8 +156,9 @@ const POCartSidebar = ({
                   onPriceChange={onPriceChange}
                   onVendorClick={onVendorClick}
                   onLineDescriptionChange={onLineDescriptionChange}
-                    onProductSubstitute={onProductSubstitute}
-                    onProductRevert={onProductRevert}
+                  onProductSubstitute={onProductSubstitute}
+                  onProductRevert={onProductRevert}
+                  onLineTotalChange={onLineTotalChange}
                 />
               ))}
             </div>
