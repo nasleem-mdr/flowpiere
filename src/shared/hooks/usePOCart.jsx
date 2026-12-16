@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-
+import { priceFromTotal, lineAmount } from '@/utils/lineAmount';
 // ─────────────────────────────────────────────────────────────────────────────
 // usePOCart.jsx
 // Cart generic (useCart.jsx) tidak cukup untuk Purchasing karena tiap baris
@@ -34,6 +34,13 @@ export const lineKey = (item) =>
 const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+const updateLineTotal = useCallback((key, total) => {
+  setCart(prev => prev.map(i =>
+    lineKey(i) === key
+      ? { ...i, LineTotal: total, Price: priceFromTotal(total, i.Qty) }
+      : i
+  ));
+}, []);
 
 export function usePOCart(initialItems = []) {
   const [cart, setCart] = useState(initialItems);
