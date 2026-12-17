@@ -21,8 +21,8 @@ import { PreviewIcon } from "@/shared/components/icon";
 import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
 import { listPageStyles as styles } from "@/utils/listPageStyles";
+import { useIsMobile } from "@/shared/hooks/useIsMobile";
 import "@/App.css";
-
 /** ─────────────────────────────────────────────────────────────────────────────
  * VendorInvoiceList.jsx
  * Daftar Purchase Invoice (C_Invoice, IsSOTrx = false).
@@ -53,7 +53,7 @@ const VendorInvoiceList = () => {
     const pageSize                            = 10;
     const navigate                            = useNavigate();
     const { orgInfo }                         = useOrgInfo();
-
+    const isMobile = useIsMobile();
     // --- Pilihan baris untuk aksi massal Close/Void ---
     const [selected, setSelected] = useState(() => new Map());
     const toDocItem = (i) => ({ id: i._invoiceId, documentNo: i.DocumentNo, status: i._status });
@@ -245,9 +245,8 @@ const VendorInvoiceList = () => {
                     title="Preview dokumen Invoice"
                 >
                     <PreviewIcon />
-                    <span>Preview</span>
+                    {!isMobile && <span>Preview</span>}
                 </button>
-
                 <WorkflowProgressButton
                     tableName="C_Invoice"
                     recordId={item._invoiceId}

@@ -12,9 +12,12 @@ import { formatCurrency } from '@/utils/currency';
 // CHANGES (backward-compatible, mirrors POCartSidebar.jsx):
 // - fallback `group.VendorName || group.CustomerName`
 // - added `partnerIcon` / `partnerLabel` / `docLabel` props (same defaults)
+// - added `onLineTotalChange` (opsional): dipanggil (itemKey, totalBaru) saat user
+//   mengetik total baris di POCartItem. Kalau tidak diberikan, jumlah baris tampil
+//   sebagai teks biasa.
 const POCartPanel = ({
   isOpen, onClose,
-  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert, onClearCart,
+  vendorGroups, onRemove, onQtyChange, onPriceChange, onLineTotalChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert, onClearCart,
   totalItems, totalAmount, summaryRight,
   title = '🧾 Daftar Purchase Order',
   onSubmitDraft, onSubmitComplete, 
@@ -148,12 +151,12 @@ const POCartPanel = ({
                     onRemove={onRemove}
                     onQtyChange={onQtyChange}
                     onPriceChange={onPriceChange}
+                    onLineTotalChange={onLineTotalChange}
                     onUomChange={onUomChange}
                     onVendorClick={onVendorClick}
                     onLineDescriptionChange={onLineDescriptionChange}
                     onProductSubstitute={onProductSubstitute}
                     onProductRevert={onProductRevert}
-                    onLineTotalChange={onLineTotalChange}
                   />
                 ))}
               </div>

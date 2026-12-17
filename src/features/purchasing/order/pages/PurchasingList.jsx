@@ -26,7 +26,7 @@ import DocActionButton from "@/shared/components/DocActionButton";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
 import DocAttachmentViewer, { DocAttachmentIcon } from "@/shared/components/DocAttachmentViewer";
 import { useDocAttachments } from "@/shared/hooks/useDocAttachments";
-
+import { useIsMobile } from "@/shared/hooks/useIsMobile";
 import "@/App.css";
 // Ukuran tombol seragam, ubah di sini kalau perlu menyesuaikan
 const ROW_BTN_W = 96;          // tombol aksi per baris (desktop)
@@ -70,25 +70,6 @@ const PurchasingList = () => {
     const [endDate, setEndDate]           = useState(todayStr);
     const pageSize                        = 10;
     const navigate                        = useNavigate();
-    const MOBILE_BREAKPOINT = 768;
-
-    // Hook kecil, bisa dipindah ke @/shared/hooks/useIsMobile.js
-    const useIsMobile = (breakpoint = MOBILE_BREAKPOINT) => {
-        const query = `(max-width: ${breakpoint - 1}px)`;
-        const [isMobile, setIsMobile] = useState(
-            () => typeof window !== "undefined" && window.matchMedia(query).matches
-        );
-
-        useEffect(() => {
-            const mql = window.matchMedia(query);
-            const onChange = (e) => setIsMobile(e.matches);
-            setIsMobile(mql.matches); // sinkronkan saat mount
-            mql.addEventListener("change", onChange);
-            return () => mql.removeEventListener("change", onChange);
-        }, [query]);
-
-        return isMobile;
-    };
     const isMobile = useIsMobile();
 
     // --- Pilihan baris untuk aksi massal Close/Void ---

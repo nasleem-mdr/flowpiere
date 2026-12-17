@@ -13,9 +13,13 @@ import '@/css/POCartSidebar.css';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POCartSidebar.jsx
+//
+// onLineTotalChange (opsional): dipanggil (itemKey, totalBaru) saat user mengetik
+// total baris di POCartItem. Kalau tidak diberikan (mis. halaman lain / read-only),
+// jumlah baris tampil sebagai teks biasa.
 // ─────────────────────────────────────────────────────────────────────────────
 const POCartSidebar = ({
-  vendorGroups, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert,
+  vendorGroups, onRemove, onQtyChange, onPriceChange, onLineTotalChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert,
   onClearCart, totalItems, totalAmount, summaryRight,
   title = '🧾 Daftar Purchase Order',
   onSubmitDraft, onSubmitComplete, 
@@ -154,11 +158,11 @@ const POCartSidebar = ({
                   onUomChange={onUomChange}
                   onQtyChange={onQtyChange}
                   onPriceChange={onPriceChange}
+                  onLineTotalChange={onLineTotalChange}
                   onVendorClick={onVendorClick}
                   onLineDescriptionChange={onLineDescriptionChange}
                   onProductSubstitute={onProductSubstitute}
                   onProductRevert={onProductRevert}
-                  onLineTotalChange={onLineTotalChange}
                 />
               ))}
             </div>

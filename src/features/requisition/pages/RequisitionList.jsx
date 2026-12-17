@@ -24,7 +24,7 @@ import { listPageStyles as styles } from "@/utils/listPageStyles";
 import { getAvailableActions } from "@/shared/docAction/docActionConfig";
 import DocAttachmentViewer, { DocAttachmentIcon } from "@/shared/components/DocAttachmentViewer";
 import { useDocAttachments } from "@/shared/hooks/useDocAttachments";
-
+import { useIsMobile } from "@/shared/hooks/useIsMobile";
 // Ukuran tombol seragam, ubah di sini kalau perlu menyesuaikan
 const ROW_BTN_W = 96;          // tombol aksi per baris (desktop)
 const ROW_BTN_W_MOBILE = 38;   // mobile: hanya ikon
@@ -70,14 +70,7 @@ const RequisitionList = () => {
     const [showAllOption, setShowAllOption] = useState('N');
     
     // State untuk mendeteksi apakah layar mobile (lebar < 768px)
-    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
-
-    useEffect(() => {
-        const handleResize = () => setIsMobile(window.innerWidth < 768);
-        window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
-    }, []);
-
+    const isMobile = useIsMobile();
     const pageSize = 10;
     const navigate = useNavigate();
     

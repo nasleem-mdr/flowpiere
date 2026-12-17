@@ -20,6 +20,9 @@ const InventoryStockReport = () => {
         groupedByWarehouse, grandTotal,
         warehouseOptions, selectedWarehouseIds, toggleWarehouse, clearWarehouseFilter,
         productSearchText, setProductSearchText,
+        periodError, incomplete,
+        viewTransactions, changeViewTransactions, dateFrom, setDateFrom, dateTo, setDateTo,
+        expandedKeys, toggleRow, getDetail,
     } = useInventoryStockReport();
 
     const { printing, exportingExcel, printPdf, exportExcel } =
@@ -49,6 +52,10 @@ const InventoryStockReport = () => {
         selectedWarehouseIds.length === 0 ? "Semua Gudang" : `${selectedWarehouseIds.length} gudang dipilih`;
 
     const fmt = (n) => n.toLocaleString("id-ID");
+    const columnCount = 5;
+    const fmtDate = (d) => d.split("-").reverse().join("/");
+    const qtyInLabel = viewTransactions ? "Qty In" : "Qty In/On Hand";
+    const right = { textAlign: "right" };
 
     const handlePrint = async () => {
         const res = await printPdf();
@@ -136,6 +143,33 @@ const InventoryStockReport = () => {
                 </div>
 
                 <div style={styles.field}>
+                    <label style={styles.fieldLabel}>Opsi</label>
+                    <label style={styles.warehouseOptionRow}>
+                        <input
+                            type="checkbox"
+                            checked={viewTransactions}
+                            onChange={(e) => changeViewTransactions(e.target.checked)}
+                        />
+                        View Transaksi
+                    </label>
+                </div>
+
+                {viewTransactions && (
+                    <>
+                        <div style={styles.field}>
+                            <label style={styles.fieldLabel}>Date From</label>
+                            <input type="date" value={dateFrom} max={dateTo}
+                                onChange={(e) => setDateFrom(e.target.value)} style={styles.dateInput} />
+                        </div>
+                        <div style={styles.field}>
+                            <label style={styles.fieldLabel}>Date End</label>
+                            <input type="date" value={dateTo} min={dateFrom}
+                                onChange={(e) => setDateTo(e.target.value)} style={styles.dateInput} />
+                        </div>
+                    </>
+                )}
+
+                <div style={styles.field}>
                     <label style={styles.fieldLabel}>&nbsp;</label>
                     <button onClick={refresh} disabled={loading} style={styles.refreshBtn}>
                         {loading ? "⏳ Memuat..." : "🔄 Refresh"}
@@ -153,72 +187,95 @@ const InventoryStockReport = () => {
 
             {/* ─── Ketersediaan Stok per Gudang — ala pivot ───────────────── */}
             <div className="detail-section">
-                <h3>Ketersediaan Stok per Gudang</h3>
+                <h3>{viewTransactions ? "Transaksi Keluar Masuk per Gudang" : "Ketersediaan Stok per Gudang"}</h3>
+                {incomplete && (
+                    <div style={styles.warningBox}>⚠ Sebagian data dokumen tidak terbaca ({incomplete})</div>
+                )}
                 {loading ? (
                     <p>Memuat data...</p>
-                ) : errorMsg ? null : groupedByWarehouse.length === 0 ? (
-                    <p style={{ color: "#777" }}>Tidak ada data untuk filter ini.</p>
-                ) : (
+                ) : errorMsg ? null : (
+                    <>
+                    {periodError && <div style={styles.errorBox}>Gagal memuat transaksi: {periodError}</div>}
+                    {groupedByWarehouse.length === 0 ? (
+                        <p style={{ color: "#777" }}>Tidak ada data untuk filter ini.</p>
+                    ) : (
                     <div style={{ overflowX: "auto" }}>
                         <table className="modern-table">
                             <thead>
                                 <tr>
                                     <th>Produk</th>
-                                    <th style={{ textAlign: "right" }}>On Hand</th>
-                                    <th style={{ textAlign: "right" }}>Reserved</th>
-                                    <th style={{ textAlign: "right" }}>Available</th>
+                                    <th style={right}>Transaction Date</th>
+                                    <th style={right}>{qtyInLabel}</th>
+                                    <th style={right}>Qty Out</th>
+                                    <th style={right}>Available</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {groupedByWarehouse.map((group) => (
-                                    <React.Fragment key={group.warehouseId ?? group.warehouseName}>
+                                    <React.Fragment key={group.warehouseId}>
                                         <tr style={styles.groupHeaderRow}>
-                                            <td colSpan={4}>
-                                                <div style={styles.groupHeaderContent}>
-                                                    <span style={styles.groupHeaderName}>🏭 {group.warehouseName}</span>
-                                                    <span style={styles.groupHeaderStats}>
-                                                        OnHand: <strong>{fmt(group.totalOnHand)}</strong>
-                                                        &nbsp;&nbsp;|&nbsp;&nbsp;
-                                                        Reserved: <strong>{fmt(group.totalReserved)}</strong>
-                                                        &nbsp;&nbsp;|&nbsp;&nbsp;
-                                                        Available: <strong>{fmt(group.totalAvailable)}</strong>
-                                                    </span>
-                                                </div>
+                                            <td colSpan={columnCount}>
+                                                <span style={styles.groupHeaderName}>🏭 {group.warehouseName}</span>
                                             </td>
                                         </tr>
-                                        {group.rows.map((r) => (
-                                            <tr key={`${r.productId}-${r.warehouseId}`}>
-                                                <td>{r.productName}</td>
-                                                <td style={{ textAlign: "right" }}>{fmt(r.onHand)}</td>
-                                                <td style={{ textAlign: "right" }}>{fmt(r.reserved)}</td>
-                                                <td
-                                                    style={{
-                                                        textAlign: "right",
-                                                        fontWeight: r.available <= 0 ? "bold" : "normal",
-                                                        color: r.available <= 0 ? "#c62828" : "inherit",
-                                                    }}
-                                                >
-                                                    {fmt(r.available)}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {group.rows.map((r) => {
+                                            const detail = getDetail(r);
+                                            const open = expandedKeys.has(r.key);
+                                            return (
+                                                <React.Fragment key={r.key}>
+                                                    <tr>
+                                                        <td>
+                                                            {detail.length > 0 ? (
+                                                                <button type="button" onClick={() => toggleRow(r)}
+                                                                    aria-expanded={open} style={styles.toggleBtn}>
+                                                                    <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                                                                    {r.productName}
+                                                                </button>
+                                                            ) : r.productName}
+                                                        </td>
+                                                        <td />
+                                                        <td style={right}>{fmt(r.qtyIn)}</td>
+                                                        <td style={right}>{fmt(r.qtyOut)}</td>
+                                                        <td style={{ ...right, color: r.available <= 0 ? "#c62828" : "inherit" }}>
+                                                            {fmt(r.available)}
+                                                            {r.reserved !== 0 && <div style={styles.note}>reserved {fmt(r.reserved)}</div>}
+                                                        </td>
+                                                    </tr>
+                                                    {open && detail.map((d) => (
+                                                        <tr key={d.key} style={styles.detailRow}>
+                                                            <td style={{ paddingLeft: "36px" }} title={d.documentNo}>
+                                                                {d.process} - {d.actor}
+                                                            </td>
+                                                            <td style={right}>{fmtDate(d.date)}</td>
+                                                            <td style={right}>{d.qtyIn ? fmt(d.qtyIn) : ""}</td>
+                                                            <td style={right}>{d.qtyOut ? fmt(d.qtyOut) : ""}</td>
+                                                            <td />
+                                                        </tr>
+                                                    ))}
+                                                </React.Fragment>
+                                            );
+                                        })}
                                     </React.Fragment>
                                 ))}
                             </tbody>
                             <tfoot>
-                                <tr>
-                                    <td style={{ fontWeight: "bold" }}>Grand Total</td>
-                                    <td style={{ textAlign: "right", fontWeight: "bold" }}>{fmt(grandTotal.onHand)}</td>
-                                    <td style={{ textAlign: "right", fontWeight: "bold" }}>{fmt(grandTotal.reserved)}</td>
-                                    <td style={{ textAlign: "right", fontWeight: "bold" }}>{fmt(grandTotal.available)}</td>
+                                <tr style={{ fontWeight: "bold" }}>
+                                    <td>Grand Total</td>
+                                    <td />
+                                    <td style={right}>{fmt(grandTotal.qtyIn)}</td>
+                                    <td style={right}>{fmt(grandTotal.qtyOut)}</td>
+                                    <td style={right}>{fmt(grandTotal.available)}</td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
+                    )}
+                    </>
                 )}
                 <p style={{ marginTop: "8px", fontSize: "12px", color: "#888" }}>
-                    On Hand = stok fisik di locator &nbsp;•&nbsp; Reserved = stok yang sudah
-                    dialokasikan/dipesan (SO) &nbsp;•&nbsp; Available = On Hand − Reserved
+                    {viewTransactions
+                        ? "Qty In/Out = transaksi pada periode terpilih, Available = stok saat ini."
+                        : "Qty In/Out = seluruh riwayat, Available = On Hand − Reserved saat ini."}
                 </p>
             </div>
             </div>
@@ -226,6 +283,9 @@ const InventoryStockReport = () => {
     );
 };
 const styles = {
+    toggleBtn: { display: "flex", gap: "8px", background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit", color: "inherit", textAlign: "left" },
+    note: { fontSize: "11px", color: "#888" },
+    detailRow: { backgroundColor: "#fafafa", fontSize: "12.5px", color: "#444" },
     // tombol: varian dari newBtn
     printBtn:   { ...base.newBtn, backgroundColor: "#546e7a", padding: "10px 18px" },
     excelBtn:   { ...base.newBtn, backgroundColor: "#1e7e34", padding: "10px 18px" },
@@ -269,4 +329,3 @@ const styles = {
 };
 
 export default InventoryStockReport;
-                

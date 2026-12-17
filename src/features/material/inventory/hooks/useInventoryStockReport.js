@@ -17,34 +17,19 @@
  *   5) Filter gudang & pencarian produk di sisi client.
  *   6) Pivot per gudang dihitung dari baris yang sudah difilter (useMemo).
  *
- * Laporan ini SNAPSHOT stok SAAT INI (bukan per periode tanggal).
+ * Kolom On Hand/Reserved/Available = SNAPSHOT SAAT INI.
+ * Default: hanya barang dengan On Hand > 0; Qty In/Out dari seluruh riwayat.
+ * View Transaksi: barang yang punya transaksi pada Date From - Date End.
  * ───────────────────────────────────────────────────────────────────────────────────────
 */
-import { useState, useEffect, useCallback, useMemo } from "react";
-import { idempiereApi } from "@/api/idempiereApi";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import {
+    fetchAllPages, fetchTransactions,
+} from "../api/stockTransactionApi";
 
-const PAGE_SIZE = 500; // ukuran permintaan per halaman
-const MAX_PAGES = 100; // pengaman loop (maks 50.000 record per query)
-
-// Ambil SEMUA record dari sebuah query REST dengan paging $top/$skip.
-// Berhenti saat halaman kosong atau (kalau server mengirim `row-count`)
-// jumlah record terambil sudah mencapai total. Tidak bergantung pada
-// "records.length < pageSize" karena server bisa membatasi ukuran halaman.
-const fetchAllPages = async (path) => {
-    const all = [];
-    let skip = 0;
-    for (let i = 0; i < MAX_PAGES; i++) {
-        const sep = path.includes("?") ? "&" : "?";
-        const res = await idempiereApi(`${path}${sep}$top=${PAGE_SIZE}&$skip=${skip}`);
-        const recs = Array.isArray(res?.records) ? res.records : [];
-        if (recs.length === 0) break;
-        all.push(...recs);
-        skip += recs.length;
-        const total = res["row-count"];
-        if (typeof total === "number" && skip >= total) break;
-    }
-    return all;
-};
+// yyyy-MM-dd memakai zona waktu lokal (toISOString akan mundur sehari di pagi hari WIB)
+const toDateInput = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Coba beberapa query berurutan; kembalikan hasil pertama yang berhasil.
 const fetchWithFallback = async (attempts) => {
@@ -74,6 +59,18 @@ export default function useInventoryStockReport() {
     // ── Filter ──────────────────────────────────────────────────────────
     const [selectedWarehouseIds, setSelectedWarehouseIds] = useState([]); // array of number
     const [productSearchText, setProductSearchText] = useState("");
+
+    // ── View Transaksi & detail collapsible ─────────────────────────────
+    const [viewTransactions, setViewTransactions] = useState(false);
+    const [dateFrom, setDateFrom] = useState(() => {
+        const now = new Date();
+        return toDateInput(new Date(now.getFullYear(), now.getMonth(), 1));
+    });
+    const [dateTo, setDateTo] = useState(() => toDateInput(new Date()));
+    const [period, setPeriod] = useState({ loading: false, rows: [], error: null, incomplete: false });
+    const [expandedKeys, setExpandedKeys] = useState(() => new Set());
+    const [reloadKey, setReloadKey] = useState(0);
+    const locatorsRef = useRef(new Map());
 
     // ── FETCH: gudang → locator → OnHand & Reserved ─────────────────────
     const fetchReportData = useCallback(async () => {
@@ -109,6 +106,8 @@ export default function useInventoryStockReport() {
                 const whId = loc.M_Warehouse_ID?.id ?? loc.M_Warehouse_ID;
                 if (locId != null && whId != null) locatorMap.set(locId, whId);
             });
+
+            locatorsRef.current = locatorMap;
 
             // Langkah 3a: QtyOnHand per produk per locator (hanya yang ≠ 0)
             const onHand = await fetchWithFallback([
@@ -203,9 +202,67 @@ export default function useInventoryStockReport() {
         fetchReportData();
     }, [fetchReportData]);
 
+    // ── Transaksi per periode (hanya saat View Transaksi aktif) ─────────
+    useEffect(() => {
+        if (viewTransactions && (!dateFrom || !dateTo || dateFrom > dateTo)) {
+            setPeriod({ loading: false, rows: [], incomplete: false, error: "Isi tanggal dengan benar: Date From tidak boleh setelah Date End." });
+            return;
+        }
+        let cancelled = false;
+        setPeriod({ loading: true, rows: [], error: null, incomplete: false });
+        (viewTransactions ? fetchTransactions(dateFrom, dateTo) : fetchTransactions())
+            .then((res) => !cancelled && setPeriod({ loading: false, error: null, ...res }))
+            .catch((err) => !cancelled && setPeriod({ loading: false, rows: [], incomplete: false, error: err.message }));
+        return () => { cancelled = true; };
+    }, [viewTransactions, dateFrom, dateTo, reloadKey]);
+
+    // Kelompokkan transaksi per (produk × gudang)
+    const periodByKey = useMemo(() => {
+        const map = new Map();
+        period.rows.forEach((t) => {
+            if (t.reversed) return; // dokumen asal + reversalnya saling meniadakan
+            const warehouseId = locatorsRef.current.get(t.locatorId);
+            if (warehouseId == null) return;
+            const key = `${t.productId}|${warehouseId}`;
+            if (!map.has(key)) {
+                map.set(key, { productId: t.productId, productName: t.productName, warehouseId, rows: [], qtyIn: 0, qtyOut: 0 });
+            }
+            const item = map.get(key);
+            item.rows.push(t);
+            item.qtyIn += t.qtyIn;
+            item.qtyOut += t.qtyOut;
+        });
+        map.forEach((item) => item.rows.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id));
+        return map;
+    }, [period.rows]);
+
+    // Baris dasar: stok yang masih ada, atau barang yang bertransaksi pada periode
+    const viewRows = useMemo(() => {
+        const keyOf = (r) => `${r.productId}|${r.warehouseId}`;
+        // qtyIn jatuh ke On Hand hanya di mode default bila riwayat tidak terbaca
+        const withQty = (r, key) => {
+            const t = periodByKey.get(key);
+            return {
+                ...r, key,
+                qtyIn: t ? t.qtyIn : viewTransactions ? 0 : r.onHand,
+                qtyOut: t ? t.qtyOut : 0,
+            };
+        };
+        if (!viewTransactions) {
+            return stockRows.filter((r) => r.onHand > 0).map((r) => withQty(r, keyOf(r)));
+        }
+        const stockMap = new Map(stockRows.map((r) => [keyOf(r), r]));
+        const names = new Map(warehouseOptions.map((w) => [getWarehouseId(w), w.Name]));
+        return Array.from(periodByKey, ([key, t]) => withQty(stockMap.get(key) || {
+            onHand: 0, reserved: 0, available: 0,
+            productId: t.productId, productName: t.productName, warehouseId: t.warehouseId,
+            warehouseName: names.get(t.warehouseId) || `#${t.warehouseId}`,
+        }, key));
+    }, [viewTransactions, stockRows, periodByKey, warehouseOptions]);
+
     // ── Filter gudang (multi-select) + pencarian produk (client-side) ───
     const filteredRows = useMemo(() => {
-        let rows = stockRows;
+        let rows = viewRows;
         if (selectedWarehouseIds.length > 0) {
             rows = rows.filter((r) => selectedWarehouseIds.includes(r.warehouseId));
         }
@@ -214,7 +271,7 @@ export default function useInventoryStockReport() {
             rows = rows.filter((r) => (r.productName || "").toLowerCase().includes(q));
         }
         return rows;
-    }, [stockRows, selectedWarehouseIds, productSearchText]);
+    }, [viewRows, selectedWarehouseIds, productSearchText]);
 
     // ── Pivot per gudang: tiap gudang bawa daftar produk + subtotal ─────
     const groupedByWarehouse = useMemo(() => {
@@ -227,6 +284,8 @@ export default function useInventoryStockReport() {
                     totalOnHand: 0,
                     totalReserved: 0,
                     totalAvailable: 0,
+                    totalIn: 0,
+                    totalOut: 0,
                     rows: [],
                 });
             }
@@ -234,6 +293,8 @@ export default function useInventoryStockReport() {
             group.totalOnHand += r.onHand;
             group.totalReserved += r.reserved;
             group.totalAvailable += r.available;
+            group.totalIn += r.qtyIn;
+            group.totalOut += r.qtyOut;
             group.rows.push(r);
         });
         const groups = Array.from(map.values());
@@ -249,8 +310,10 @@ export default function useInventoryStockReport() {
                     onHand: acc.onHand + r.onHand,
                     reserved: acc.reserved + r.reserved,
                     available: acc.available + r.available,
+                    qtyIn: acc.qtyIn + r.qtyIn,
+                    qtyOut: acc.qtyOut + r.qtyOut,
                 }),
-                { onHand: 0, reserved: 0, available: 0 }
+                { onHand: 0, reserved: 0, available: 0, qtyIn: 0, qtyOut: 0 }
             ),
         [filteredRows]
     );
@@ -263,9 +326,48 @@ export default function useInventoryStockReport() {
     }, []);
     const clearWarehouseFilter = useCallback(() => setSelectedWarehouseIds([]), []);
 
+    // ── Collapsible ─────────────────────────────────────────────────────
+    const toggleRow = (row) => {
+        const opening = !expandedKeys.has(row.key);
+        setExpandedKeys((prev) => {
+            const next = new Set(prev);
+            if (opening) next.add(row.key); else next.delete(row.key);
+            return next;
+        });
+    };
+
+    // Rincian per dokumen, urut tanggal
+    const getDetail = (row) => {
+        const groups = new Map();
+        (periodByKey.get(row.key)?.rows || []).forEach((t) => {
+            const key = `${t.date}|${t.process}|${t.documentNo === "-" ? t.id : t.documentNo}`;
+            if (!groups.has(key)) {
+                groups.set(key, { key, date: t.date, process: t.process, actor: t.actor,
+                    documentNo: t.documentNo, qtyIn: 0, qtyOut: 0 });
+            }
+            const g = groups.get(key);
+            g.qtyIn += t.qtyIn;
+            g.qtyOut += t.qtyOut;
+        });
+        return [...groups.values()].sort((a, b) => a.date.localeCompare(b.date) || b.qtyIn - a.qtyIn);
+    };
+
+    const resetDetail = () => setExpandedKeys(new Set());
+    const changeViewTransactions = (value) => { resetDetail(); setViewTransactions(value); };
+    const refresh = async () => {
+        resetDetail();
+        await fetchReportData();
+        setReloadKey((k) => k + 1);
+    };
+
     return {
         // data & status
-        loading, errorMsg, warningMsg, refresh: fetchReportData,
+        loading: loading || period.loading, errorMsg, warningMsg, refresh,
+        periodError: period.error,
+        incomplete: period.incomplete,
+        // view transaksi & detail
+        viewTransactions, changeViewTransactions, dateFrom, setDateFrom, dateTo, setDateTo,
+        expandedKeys, toggleRow, getDetail,
         // hasil olahan
         groupedByWarehouse, grandTotal,
         // filter
