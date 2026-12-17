@@ -168,8 +168,8 @@ const PurchasingContainer = () => {
 
   const { products, loading: productsLoading, fetchProducts, search, searchValue, setSearchValue } = useProductSearch();
   const {
-    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateUom, updateVendor, updateProduct, updateDescription,
-    clearCart, totalItems, totalAmount, vendorGroups, updateLineTotal,
+    cart, addItem, addItems, removeItem, updateQty, updatePrice, updateLineTotal, updateUom, updateVendor, updateProduct, updateDescription,
+    clearCart, totalItems, totalAmount, vendorGroups,
   } = usePOCart();
   const { fetchDefaultVendor } = useProductVendorInfo();
   const { searchSubstituteProducts, substituteLine } = useRequisitionsForPO();
@@ -470,6 +470,9 @@ useEffect(() => {
         }
 
         // ── Ambil semua line PO ini ──────────────────────────────────────
+        // LineNetAmt ikut diambil: kalau total baris tersimpan tidak sama dengan
+        // Qty × Price (mis. total diketik manual → harga satuan berdesimal panjang),
+        // cart diisi LineTotal supaya total yang tampil sama persis dengan di server.
         const linesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${orderId}` +
           `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,LineNetAmt,Description,M_RequisitionLine_ID`
@@ -552,13 +555,17 @@ useEffect(() => {
             ?? line.M_RequisitionLine_ID?.id
             ?? reqLineByOrderLine.get(String(lineId))   // fallback LEGACY
             ?? null;
+
+          // Total baris tersimpan di server vs Qty × Price. Kalau beda (total diketik
+          // manual / dibulatkan), bawa LineTotal supaya cart menampilkan angka yang sama
+          // persis dengan dokumen. Kalau LineNetAmt tidak ikut terambil, jangan diisi.
+          const price = parseFloat(line.PriceEntered ?? line.PriceActual ?? 0);
+          const net   = parseFloat(line.LineNetAmt ?? 0);
+          const hasCustomTotal = line.LineNetAmt != null && Math.abs(net - qtyEntered * price) > 0.005;
+
           // "Ref. FPB Line #N" hanya dipakai otomatis saat submit kalau user
           // tidak mengisi catatan (usePurchaseOrderSubmit), jadi bukan
           // catatan user — dibuang di sini supaya kolom catatan tetap kosong.
-          const net = parseFloat(line.LineNetAmt ?? 0);
-          const price = parseFloat(line.PriceEntered ?? line.PriceActual ?? 0);
-          ...
-          ...(Math.abs(net - qtyEntered * price) > 0.005 ? { LineTotal: net } : {}),
           const lineDesc    = String(line.Description || '')
             .replace(/(?:^|\s*\|\s*)Ref\. FPB Line #\d+\s*$/, '')
             .trim();
@@ -572,7 +579,8 @@ useEffect(() => {
             BaseUOMName:  uomNameMap.get(String(baseUomId)) || '',
             UnitsPerBaseUom: (qtyEntered > 0 && qtyOrdered > 0) ? (qtyOrdered / qtyEntered) : 1,
             Qty:          qtyEntered,
-            Price:        parseFloat(line.PriceEntered ?? line.PriceActual ?? 0),
+            Price:        price,
+            ...(hasCustomTotal ? { LineTotal: net } : {}),
             C_BPartner_ID: vendorId,
             VendorName:    vendorName,
             C_BPartner_Location_ID: vendorLocId,
@@ -677,7 +685,7 @@ useEffect(() => {
   // sudah terbukti benar untuk qty).
   //
   // UnitsPerBaseUom disimpan di item (= unitsPerEntered) supaya POCartItem
-  // bisa tampilkan preview hasil konversi ("≈ 6 pcs") yang tetap akurat
+  // bisa tampilkan preview konversi ("≈ 6 pcs") yang tetap akurat
   // walau Qty diedit lagi di cart. BaseUOMName untuk teks preview itu.
   //
   // BaseUOM_ID: SELALU product.C_UOM_ID (UOM dasar produk), dibutuhkan
@@ -1414,6 +1422,7 @@ useEffect(() => {
             onQtyChange={updateQty}
             onUomChange={handleCartUomChange}
             onPriceChange={updatePrice}
+            onLineTotalChange={canSubmitPO ? updateLineTotal : undefined}
             onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
             onVendorClick={handleVendorClick}
             onProductSubstitute={canSubmitPO ? handleProductSubstituteClick : undefined}
@@ -1447,6 +1456,7 @@ useEffect(() => {
           onRemove={removeItem}
           onQtyChange={updateQty}
           onPriceChange={updatePrice}
+          onLineTotalChange={canSubmitPO ? updateLineTotal : undefined}
           onLineDescriptionChange={canSubmitPO ? updateDescription : undefined}
           onUomChange={handleCartUomChange}
           onVendorClick={handleVendorClick}
