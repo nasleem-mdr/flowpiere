@@ -1,12 +1,10 @@
 import React from 'react';
 import QtyStepper from '@/shared/components/common/QtyStepper';
-import UomSelector from '@/shared/components/product/UomSelector';  
+import UomSelector from '@/shared/components/product/UomSelector';
 import { COLOR, RADIUS } from '@/utils/styleTokens';
 import { formatCurrency } from '@/utils/currency';
 import LineTotalInput from './LineTotalInput';
 import { lineAmount } from '@/utils/lineAmount';
-
-//const fmtRp = (n) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
 
 // Format qty untuk preview konversi — buang residu floating point (mis.
 // 5.999999999998 → 6) tanpa memaksa semua angka jadi bilangan bulat (qty
@@ -20,25 +18,37 @@ const fmtQty = (n) => {
 // POCartItem.jsx
 // Padanan CartItem.jsx untuk modul Purchasing — ditambah 2 kontrol yang tidak
 // ada di modul lain: badge vendor (klik untuk ganti) dan input harga satuan.
-// Line Amount dihitung langsung di render (Qty × Price), tidak disimpan
-// terpisah supaya tidak pernah stale saat qty/harga diubah.
+//
+// ── LINE AMOUNT ─────────────────────────────────────────────────────────────
+// Jumlah baris = lineAmount(item): memakai item.LineTotal kalau user mengetik
+// total manual (onLineTotalChange), selain itu Qty × Price. Dihitung langsung
+// di render, tidak disimpan terpisah supaya tidak stale. Kalau onLineTotalChange
+// tidak diberikan (mis. modul lain / read-only), jumlah tampil sebagai teks.
 //
 // ── PREVIEW KONVERSI UOM ────────────────────────────────────────────────────
 // Kalau item pakai UOM yang BUKAN UOM dasar produk (mis. "6-Pack" bukan
 // "pcs"), tampilkan preview "≈ 6 pcs" di bawah nama UOM — dihitung dari
-// item.Qty × item.UnitsPerBaseUom (rasio yang sudah dilekatkan saat item
-// ditambahkan, lihat PurchasingContainer.jsx & RequisitionToPOImportModal.jsx).
-// Dihitung dari Qty SAAT INI (bukan angka statis), jadi tetap akurat kalau
-// user mengubah Qty lewat QtyStepper di bawah — preview ikut update live.
+// item.Qty × item.UnitsPerBaseUom. Dihitung dari Qty SAAT INI, jadi tetap
+// akurat kalau user mengubah Qty lewat QtyStepper — preview ikut update live.
 // ─────────────────────────────────────────────────────────────────────────────
-const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick, onLineDescriptionChange, onProductSubstitute, onProductRevert }) => {
-  const lineAmount = item.Qty * (item.Price || 0);
+const POCartItem = ({
+  item, itemKey, onRemove, onQtyChange, onPriceChange, onUomChange, onVendorClick,
+  onLineDescriptionChange, onProductSubstitute, onProductRevert, onLineTotalChange,
+}) => {
   const hasVendor = !!item.C_BPartner_ID;
 
   const isConverted = item.BaseUOM_ID && item.C_UOM_ID !== item.BaseUOM_ID
     && item.UnitsPerBaseUom && item.UnitsPerBaseUom !== 1;
   const convertedQty = isConverted ? item.Qty * item.UnitsPerBaseUom : null;
   const handleUomChange = (_productId, chosenUom) => onUomChange(itemKey, chosenUom);
+
+  // Harga hasil turunan dari total punya banyak desimal (1666,6666666667) —
+  // tampilkan dibulatkan 2 desimal supaya tidak "keriting". Nilai aslinya tetap
+  // utuh di state; mengetik di kolom ini = override harga (LineTotal dilepas).
+  const priceDisplay = item.LineTotal != null
+    ? Math.round((item.Price || 0) * 100) / 100
+    : item.Price;
+
   return (
     <div style={{
       background: '#f7f9ff', border: `1px solid ${COLOR.border}`,
@@ -55,7 +65,7 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
             {/* Dropdown UOM hanya bila ada >1 pilihan. Bila hanya 1, nama UOM sudah tampil di <span>
                 di atas — UomSelector akan mencetak ulang teks fallback (mis. "EA") di sebelahnya. */}
             {onUomChange && item.uomOptions?.length > 1 && <UomSelector item={item} onUomChange={handleUomChange} />}
-            </div>
+          </div>
           {isConverted && (
             <div style={{ fontSize: '10px', color: COLOR.vendor, fontWeight: 600, marginTop: '1px' }}>
               ≈ {fmtQty(convertedQty)} {item.BaseUOMName || 'unit dasar'}
@@ -116,7 +126,7 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
           <input
             type="number"
             min="0"
-            value={item.Price}
+            value={priceDisplay}
             onChange={e => onPriceChange(itemKey, parseFloat(e.target.value) || 0)}
             style={{
               width: '90px', padding: '5px 6px', border: `1px solid ${COLOR.border}`,
@@ -143,16 +153,17 @@ const POCartItem = ({ item, itemKey, onRemove, onQtyChange, onPriceChange, onUom
           }}
         />
       )}
+
       <div style={{ textAlign: 'right', marginTop: '6px', fontSize: '12px', fontWeight: 700, color: COLOR.textDk }}>
-            {onLineTotalChange ? (
-              <LineTotalInput
-                value={lineAmount(item)}
-                edited={item.LineTotal != null}
-                onCommit={(n) => onLineTotalChange(itemKey, n)}
-              />
-            ) : (
-              formatCurrency(lineAmount(item))
-            )}
+        {onLineTotalChange ? (
+          <LineTotalInput
+            value={lineAmount(item)}
+            edited={item.LineTotal != null}
+            onCommit={(n) => onLineTotalChange(itemKey, n)}
+          />
+        ) : (
+          formatCurrency(lineAmount(item))
+        )}
       </div>
     </div>
   );
