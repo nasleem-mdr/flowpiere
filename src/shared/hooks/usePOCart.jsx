@@ -28,19 +28,20 @@ import { priceFromTotal, lineAmount } from '@/utils/lineAmount';
 // dengan penambahan manual produk yang sama. Item tanpa cartKey (manual, scan
 // barcode, import tanpa split) tetap memakai key produk+vendor+UOM seperti
 // biasa, jadi tetap digabung dan qty-nya bertambah.
+//
+// ── LineTotal: TOTAL BARIS YANG DIKETIK MANUAL ──────────────────────────────
+// Kalau user mengetik total baris (updateLineTotal), item.LineTotal diisi dan
+// Price diturunkan dari total itu (Price = LineTotal ÷ Qty, 10 desimal), supaya
+// total baris tetap bulat (mis. 25.000 untuk qty 15). Perubahan Qty / Price /
+// UOM / produk, atau merge baris, MELEPAS LineTotal (di-set undefined) dan
+// jumlah dihitung ulang sebagai Qty × Price. Semua penjumlahan memakai
+// lineAmount(item) dari '@/utils/lineAmount'.
 export const lineKey = (item) =>
   item.cartKey ?? `${item.M_Product_ID}_${item.C_BPartner_ID || 'none'}_${item.C_UOM_ID || 'nouom'}`;
 
 const uid = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
   ? crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-const updateLineTotal = useCallback((key, total) => {
-  setCart(prev => prev.map(i =>
-    lineKey(i) === key
-      ? { ...i, LineTotal: total, Price: priceFromTotal(total, i.Qty) }
-      : i
-  ));
-}, []);
 
 export function usePOCart(initialItems = []) {
   const [cart, setCart] = useState(initialItems);
@@ -49,7 +50,9 @@ export function usePOCart(initialItems = []) {
     setCart(prev => {
       const key = lineKey(item);
       const idx = prev.findIndex(i => lineKey(i) === key);
-      if (idx >= 0) return prev.map((it, i) => i === idx ? { ...it, Qty: it.Qty + item.Qty, Description: it.Description || item.Description || '' } : it);
+      if (idx >= 0) return prev.map((it, i) => i === idx
+        ? { ...it, Qty: it.Qty + item.Qty, LineTotal: undefined, Description: it.Description || item.Description || '' }
+        : it);
       return [...prev, item];
     });
   }, []);
@@ -62,7 +65,7 @@ export function usePOCart(initialItems = []) {
       items.forEach(item => {
         const key = lineKey(item);
         const idx = next.findIndex(i => lineKey(i) === key);
-        if (idx >= 0) next[idx] = { ...next[idx], Qty: next[idx].Qty + item.Qty, Description: next[idx].Description || item.Description || '' };
+        if (idx >= 0) next[idx] = { ...next[idx], Qty: next[idx].Qty + item.Qty, LineTotal: undefined, Description: next[idx].Description || item.Description || '' };
         else next.push(item);
       });
       return next;
@@ -75,11 +78,21 @@ export function usePOCart(initialItems = []) {
 
   const updateQty = useCallback((key, qty) => {
     if (qty <= 0) { setCart(prev => prev.filter(i => lineKey(i) !== key)); return; }
-    setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Qty: qty } : i));
+    setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Qty: qty, LineTotal: undefined } : i));
   }, []);
 
   const updatePrice = useCallback((key, price) => {
-    setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Price: Math.max(price, 0) } : i));
+    setCart(prev => prev.map(i => lineKey(i) === key ? { ...i, Price: Math.max(price, 0), LineTotal: undefined } : i));
+  }, []);
+
+  // Total baris diketik manual → harga satuan diturunkan darinya.
+  const updateLineTotal = useCallback((key, total) => {
+    const t = Math.max(Number(total) || 0, 0);
+    setCart(prev => prev.map(i =>
+      lineKey(i) === key
+        ? { ...i, LineTotal: t, Price: priceFromTotal(t, i.Qty) }
+        : i
+    ));
   }, []);
 
   // Catatan per baris (C_OrderLine.Description). Bukan bagian dari lineKey,
@@ -106,25 +119,23 @@ export function usePOCart(initialItems = []) {
       const newKey  = lineKey(updated);
       const dupIdx  = without.findIndex(i => lineKey(i) === newKey);
       if (dupIdx >= 0) {
-        return without.map((it, i) => i === dupIdx ? { ...it, Qty: it.Qty + updated.Qty } : it);
+        return without.map((it, i) => i === dupIdx ? { ...it, Qty: it.Qty + updated.Qty, LineTotal: undefined } : it);
       }
       return [...without, updated];
     });
   }, []);
+
   // Ganti UOM sebuah baris. UOM adalah bagian dari lineKey, jadi mekanismenya
   // sama seperti updateVendor: hapus baris lama, buat baris baru dengan key
   // baru, merge kalau ternyata sudah ada baris produk+vendor+UOM yang sama.
   //
-  // Qty & Price ikut dikonversi mengikuti rasio UnitsPerBaseUom lama vs baru,
-  // supaya (a) Qty tetap merepresentasikan jumlah barang riil yang sama, dan
-  // (b) total nilai baris (Qty × Price) tidak berubah hanya gara-gara ganti
-  // UOM. Asumsi: tiap objek di item.uomOptions punya field UnitsPerBaseUom
-  // (rasio ke base UOM) — sesuaikan nama field ini kalau berbeda di data-mu.
+  // Qty TIDAK diubah; Price diganti sesuai patch (sudah di-scale oleh pemanggil).
+  // LineTotal dilepas karena harga/UOM berubah.
   const updateUom = useCallback((key, patch) => {
     setCart(prev => {
       const target = prev.find(i => lineKey(i) === key);
       if (!target) return prev;
-  
+
       const updated = {
         ...target,
         C_UOM_ID: patch.C_UOM_ID,
@@ -133,19 +144,19 @@ export function usePOCart(initialItems = []) {
         selectedUom: patch,
         UnitsPerBaseUom: patch.UnitsPerBaseUom ?? target.UnitsPerBaseUom,
         Price: patch.Price ?? target.Price,
-        // Qty TIDAK diubah
+        LineTotal: undefined,
       };
-  
+
       const without = prev.filter(i => lineKey(i) !== key);
       const newKey  = lineKey(updated);
       const dupIdx  = without.findIndex(i => lineKey(i) === newKey);
       if (dupIdx >= 0) {
-        return without.map((it, i) => i === dupIdx ? { ...it, Qty: it.Qty + updated.Qty } : it);
+        return without.map((it, i) => i === dupIdx ? { ...it, Qty: it.Qty + updated.Qty, LineTotal: undefined } : it);
       }
       return [...without, updated];
     });
   }, []);
-  
+
   // Ganti PRODUK sebuah baris (substitusi) TANPA menghapus baris — semua field
   // lain (sourceRequisitionLineId, sourceRequisitionId, Qty, vendor, catatan,
   // posisi di cart) tetap terbawa, jadi link ke baris FPB tidak hilang.
@@ -155,14 +166,16 @@ export function usePOCart(initialItems = []) {
   // link FPB.
   const updateProduct = useCallback((key, patch) => {
     setCart(prev => prev.map(i =>
-      lineKey(i) === key ? { ...i, ...patch, cartKey: i.cartKey ?? `sub-${uid()}` } : i
+      lineKey(i) === key
+        ? { ...i, ...patch, LineTotal: undefined, cartKey: i.cartKey ?? `sub-${uid()}` }
+        : i
     ));
   }, []);
 
   const clearCart = useCallback(() => setCart([]), []);
 
   const totalItems  = useMemo(() => cart.length, [cart]);
-  const totalAmount = useMemo(() => cart.reduce((s, i) => s + i.Qty * (i.Price || 0), 0), [cart]);
+  const totalAmount = useMemo(() => cart.reduce((s, i) => s + lineAmount(i), 0), [cart]);
 
   // Preview pengelompokan per vendor — persis representasi PO yang akan
   // tercipta saat submit (lihat usePurchaseOrderSubmit.jsx).
@@ -179,14 +192,14 @@ export function usePOCart(initialItems = []) {
       }
       const g = map.get(k);
       g.items.push(item);
-      g.subtotal += item.Qty * (item.Price || 0);
+      g.subtotal += lineAmount(item);
     });
     return Array.from(map.values());
   }, [cart]);
 
   return {
     cart, setCart, addItem, addItems, removeItem,
-    updateQty, updatePrice, updateVendor, updateUom, updateProduct, updateDescription, clearCart,
+    updateQty, updatePrice, updateLineTotal, updateVendor, updateUom, updateProduct, updateDescription, clearCart,
     totalItems, totalAmount, vendorGroups,
   };
 }
