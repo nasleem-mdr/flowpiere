@@ -45,6 +45,16 @@
 * PriceActual, di KEDUA kasus, diturunkan dari rasio qty:
 *     PriceActual = (PriceEntered × QtyEntered) ÷ QtyOrdered
 *
+* ── LineTotal (TOTAL BARIS DIKETIK MANUAL) ─────────────────────────────────
+* Kalau item cart punya `LineTotal` (user mengetik total baris di cart), total
+* itulah sumber kebenaran: PriceEntered = LineTotal ÷ QtyEntered dan
+* PriceActual = LineTotal ÷ QtyOrdered (masing-masing 10 desimal, lihat
+* round10()). iDempiere menghitung LineNetAmt = PriceActual × QtyOrdered lalu
+* membulatkannya ke presisi mata uang, sehingga hasilnya persis LineTotal
+* (mis. 25.000 untuk qty 15, bukan 24.999,99). Di mode edit, perbandingan
+* "baris tidak berubah" ikut membandingkan jumlah (LineNetAmt) bila LineTotal
+* terisi — toleransi harga < 1 saja tidak cukup untuk mendeteksi perubahan total.
+*
 * RETURN CONTRACT: submit() mengembalikan { results, hadError }. Setiap entry
 * di `results` punya field `status: 'Draft' | 'Completed' | 'Pending Approval'`.
 * 'Pending Approval' = doc-action CO sudah dikirim dan PO masuk approval
@@ -199,18 +209,21 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
   // Hitung payload C_OrderLine dari 1 item cart — dipakai baik utk INSERT
   // (baris baru) maupun UPDATE (baris lama yang produknya masih sama, cuma
   // qty/harga/uom yang mungkin berubah).
+  //
+  // Kalau item.LineTotal ada (total diketik manual), harga diturunkan dari total
+  // itu supaya LineNetAmt di server = LineTotal persis (lihat header file).
   const buildLinePayload = useCallback(async (item) => {
     const qtyEntered = parseFloat(item.Qty || 0);
     const qtyOrdered = await resolveQtyOrdered(item, qtyEntered);
     const hasTotal   = item.LineTotal != null && Number.isFinite(Number(item.LineTotal));
     const lineTotal  = hasTotal ? Number(item.LineTotal) : null;
-  
+
     const priceEntered = hasTotal && qtyEntered > 0
       ? round10(lineTotal / qtyEntered)
       : parseFloat(item.Price || 0);
     const priceActual = qtyOrdered > 0
       ? (hasTotal ? round10(lineTotal / qtyOrdered) : (priceEntered * qtyEntered) / qtyOrdered)
-      : priceEntered;    
+      : priceEntered;
     const lineDescription = buildLineDescription(item);
     return {
       C_UOM_ID:     { id: parseInt(item.C_UOM_ID) },
@@ -423,6 +436,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         }
 
         // ── Ambil lines lama (dengan detail lengkap, utk matching & compare) ─
+        // LineNetAmt ikut diambil utk mendeteksi perubahan total baris (lihat isUnchanged).
         const oldLinesRes = await idempiereApi(
           `/models/c_orderline?$filter=C_Order_ID eq ${editOrderId}` +
           `&$select=C_OrderLine_ID,M_Product_ID,C_UOM_ID,QtyEntered,QtyOrdered,PriceEntered,PriceActual,LineNetAmt,Description,M_RequisitionLine_ID`
@@ -437,12 +451,6 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
         // Material Requirement Planning) sama sekali.
         const oldLineByProduct = new Map();
         const oldLineDataById  = new Map();
-        const oldNet = parseFloat(oldData?.LineNetAmt ?? 0);
-        const newNet = lineAmount(item);
-        
-        const isUnchanged =
-          /* kondisi lama ... */ &&
-          Math.abs(oldNet - newNet) < 0.005;
         oldLines.forEach(l => {
           const lineId    = l.id ?? l.C_OrderLine_ID;
           const productId = fkId(l.M_Product_ID) ?? l.M_Product_ID?.id;
@@ -503,7 +511,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             }
 
             // ── Bandingkan dgn data lama — SKIP PUT sama sekali kalau persis
-            // sama (qty/uom/harga tidak berubah). Ini yang dimaksud "delete/
+            // sama (qty/uom/harga/total tidak berubah). Ini yang dimaksud "delete/
             // update baru jalan kalau memang ada perubahan" — baris yang
             // benar-benar tidak diapa-apakan user TIDAK disentuh sama sekali.
             const oldData         = oldLineDataById.get(String(existingLineId));
@@ -518,12 +526,22 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             const newDescription = buildLineDescription(item);
             const oldLinkId = fkId(oldData?.M_RequisitionLine_ID) ?? oldData?.M_RequisitionLine_ID?.id ?? null;
 
+            // Total baris: toleransi harga < 1 saja TIDAK cukup mendeteksi perubahan total
+            // (mis. 25.000 → 24.999 pada qty 15 hanya menggeser harga ±0,07). Bila user
+            // mengetik total (LineTotal), bandingkan jumlahnya langsung dgn LineNetAmt lama.
+            // Tanpa LineTotal, perilaku lama dipertahankan (LineNetAmt di server dibulatkan
+            // ke presisi mata uang, jadi membandingkannya dgn Qty × Price bisa memberi
+            // "berubah" palsu).
+            const oldNet     = parseFloat(oldData?.LineNetAmt ?? 0);
+            const amountSame = item.LineTotal == null || Math.abs(oldNet - lineAmount(item)) < 0.005;
+
             const isUnchanged =
               oldDescription === newDescription &&
               String(oldLinkId ?? '') === String(item.sourceRequisitionLineId ?? '') &&
               Math.abs(oldQtyEntered - newQtyEntered) < 0.0001 &&
               Number(oldUomId) === Number(newUomId) &&
-              Math.abs(oldPriceEntered - newPriceEntered) < 1; // toleransi kecil pembulatan rupiah
+              Math.abs(oldPriceEntered - newPriceEntered) < 1 && // toleransi kecil pembulatan rupiah
+              amountSame;
 
             // Link FPB sudah ikut dibandingkan di isUnchanged, jadi baris yang
             // benar-benar tidak berubah tetap tidak disentuh sama sekali.
@@ -611,7 +629,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
           vendorName,
           date: new Date().toLocaleString('id-ID'),
           items: [...cart],
-          total: cart.reduce((s, i) => s + lineAmount(i),          
+          total: cart.reduce((s, i) => s + lineAmount(i), 0),
           attachmentFailures: editAttachFailures,
         });
         editAttachFailures.forEach(f => attachmentFailures.push({ documentNo: docNo, vendorName, ...f }));
@@ -685,7 +703,7 @@ export function usePurchaseOrderSubmit({ docTypeId, defaultDescription, onError 
             vendorName,
             date: new Date().toLocaleString('id-ID'),
             items,
-            total: items.reduce((s, i) => s + lineAmount(i),
+            total: items.reduce((s, i) => s + lineAmount(i), 0),
             attachmentFailures: poAttachFailures,
           });
           poAttachFailures.forEach(f => attachmentFailures.push({ documentNo: docNo, vendorName, ...f }));
