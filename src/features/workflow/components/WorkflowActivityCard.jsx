@@ -1,6 +1,7 @@
 // components/WorkflowActivityCard.jsx
 // Kartu satu item approval di daftar kiri. Klik untuk membuka detail.
 import React from 'react';
+import { useTableDisplayName } from '../hooks/useTableDisplayName';
 
 function formatWhen(iso) {
   if (!iso) return '';
@@ -23,6 +24,7 @@ function TypeBadge({ activity }) {
 
 export default function WorkflowActivityCard({ activity, selected, onSelect }) {
   const priority = Number(activity.priority || 0);
+  const tableLabel = useTableDisplayName(activity);
 
   return (
     <button
@@ -42,8 +44,8 @@ export default function WorkflowActivityCard({ activity, selected, onSelect }) {
       )}
 
       <div className="wf-card__meta">
-        {activity['table-name'] && (
-          <span className="wf-chip">{activity['table-name']}</span>
+        {tableLabel && (
+          <span className="wf-chip">{tableLabel}</span>
         )}
         <TypeBadge activity={activity} />
       </div>

@@ -40,6 +40,7 @@ export const WINDOW_ACCESS_MAP = {
   purchasingCash:       181,
   // ===== List / Report =====
   salesOrderDetailReport:  143,
+  permitToWork:            null,
   requisitionList:         null, 
   posOrderList:            null,
   purchasingList:          null,

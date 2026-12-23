@@ -54,6 +54,15 @@ export const menuSections = [
             { key: 'internalUse',   windowKey: 'internalUse',  path: '/internal-use',  label: 'Internal Use',  icon: <UserTake /> },
             { key: 'vendorInvoice',   windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice',  icon: <VendorIcon /> },
             { key: 'paymentVendor',   windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',  icon: <MdOutlinePayments size={24} /> },
+            { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand /> },
+        ]
+    },
+    {
+        sectionKey: 'hse',
+        sectionLabel: 'HSE',
+        defaultCollapsed: true,
+        items: [
+            { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand /> },
         ]
     },
     {

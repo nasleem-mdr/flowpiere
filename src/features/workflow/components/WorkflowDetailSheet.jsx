@@ -3,6 +3,9 @@ import React, { useState } from 'react';
 import { getAvailableActions, useProductHistory } from '../hooks';
 import { ProductHistoryModal } from './index';
 import WorkflowHistoryTimeline from './WorkflowHistoryTimeline';
+import { useTableDisplayName } from '../hooks/useTableDisplayName';
+
+const INLINE_RE = /date|tanggal|total|amount|grand/i;
 
 function formatWhen(iso) {
   if (!iso) return '';
@@ -15,6 +18,7 @@ export default function WorkflowDetailSheet({ activity, detail, loading, error, 
   // Mirror klik line-item di form ZK → popup riwayat transaksi produk
   // (WFHistoryPopupHandler). Terbuka sebagai modal, bukan popup anchor.
   const { history, openHistory, closeHistory } = useProductHistory();
+  const tableLabel = useTableDisplayName(activity);
 
   if (!activity) return null;
   const actions = getAvailableActions(activity);
@@ -29,7 +33,7 @@ export default function WorkflowDetailSheet({ activity, detail, loading, error, 
       <div className="wf-detail__scroll">
         <div className="wf-detail__head">
           <div>
-            <p className="wf-detail__eyebrow">{activity['table-name'] || 'Dokumen'}</p>
+            <p className="wf-detail__eyebrow">{tableLabel || 'Dokumen'}</p>
             <h2 className="wf-detail__title">{activity.summary || activity['node-name']}</h2>
             <p className="wf-detail__sub">
               Node: {activity['node-name']} · {formatWhen(activity.created)}
@@ -38,9 +42,6 @@ export default function WorkflowDetailSheet({ activity, detail, loading, error, 
           <button type="button" className="wf-iconbtn" onClick={onClose} aria-label="Tutup">✕</button>
         </div>
 
-        {activity['node-description'] && (
-          <p className="wf-detail__desc">{activity['node-description']}</p>
-        )}
 
         {loading && <div className="wf-state">Memuat detail dokumen…</div>}
         {error && <div className="wf-state wf-state--error">{error}</div>}
@@ -48,14 +49,20 @@ export default function WorkflowDetailSheet({ activity, detail, loading, error, 
         {detail && !loading && (
           <>
             <div className="wf-detail__grid">
-              {detail.header.map((h) => (
-                <div key={h.key} className="wf-detail__cell">
-                  <span className="wf-detail__label">{h.label}</span>
-                  <span className="wf-detail__value">{h.value ?? '—'}</span>
-                </div>
-              ))}
+              {detail.header.map((h) => {
+                const inline = INLINE_RE.test(h.key) || INLINE_RE.test(h.label);
+                return (
+                  <div
+                    key={h.key}
+                    className={`wf-detail__cell${inline ? ' wf-detail__cell--inline' : ''}`}
+                  >
+                    <span className="wf-detail__label">{h.label}</span>
+                    {inline && <span className="wf-detail__colon">:</span>}
+                    <span className="wf-detail__value">{h.value ?? '—'}</span>
+                  </div>
+                );
+              })}
             </div>
-
             {detail.lines && detail.lines.rows?.length > 0 && (
               <div className="wf-detail__tablewrap">
                 <table className="wf-table">

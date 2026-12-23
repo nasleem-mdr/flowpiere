@@ -112,3 +112,43 @@
 .wf-row--clickable:hover {
   background-color: #f1f5f9; /* Sesuaikan dengan warna tema aplikasi Anda */
 }
+/* ===== Header lebih rapat (detail naik ke atas) ===== */
+.wf-detail__scroll { padding: 14px 20px 16px; }
+.wf-detail__title { margin: 2px 0 0; font-size: 16px; }
+.wf-detail__sub { margin: 0; }
+.wf-detail__desc { margin: 8px 0 0; padding: 8px 12px; font-size: 12.5px; }
+
+.wf-detail__grid { gap: 8px; margin-top: 10px; align-items: stretch; }
+.wf-detail__cell { padding: 8px 12px; gap: 2px; justify-content: center; }
+.wf-detail__value { font-size: 13.5px; font-weight: 600; font-family: inherit; }
+
+/* ===== Label berdampingan: "Date : 12/12/2026" ===== */
+.wf-detail__cell--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.wf-detail__cell--inline .wf-detail__label {
+  flex: 0 0 auto;
+  min-width: 52px;
+}
+.wf-detail__cell--inline .wf-detail__colon {
+  color: #9ca3af;
+  font-weight: 600;
+}
+.wf-detail__cell--inline .wf-detail__value { flex: 1; }
+
+/* ===== Tabel Line dengan garis vertikal ===== */
+.wf-detail__tablewrap {
+  margin-top: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;      /* sebelumnya 1px (typo) */
+  overflow: auto;
+}
+.wf-table { table-layout: fixed; }
+.wf-table th,
+.wf-table td { border-left: 1px solid #e5e7eb; }
+.wf-table th:first-child,
+.wf-table td:first-child { border-left: none; }
+.wf-table th:first-child { width: 55%; }
+.wf-table th { border-bottom: 1px solid #e5e7eb; }

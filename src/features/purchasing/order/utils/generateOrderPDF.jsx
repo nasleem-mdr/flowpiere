@@ -95,6 +95,25 @@ async function buildOrderPDF(orderId, documentNo, orgInfo, options = {}) {
       `?$select=DocumentNo,DateOrdered,DatePromised,Description,DocStatus,AD_Org_ID,CreatedBy,Created,C_BPartner_ID,M_Warehouse_ID,C_PaymentTerm_ID,GrandTotal,C_Currency_ID,C_Order_UU`
   );
 
+  // Greeting (sapaan) vendor — C_BPartner.C_Greeting_ID — ditampilkan di depan
+  // nama vendor pada kotak "Kepada". Header C_Order hanya membawa FK
+  // C_BPartner_ID, jadi Name & Greeting diambil dari record C_BPartner-nya.
+  // Kalau fetch gagal, tetap pakai identifier dari header (tanpa greeting).
+  let vendorDisplay = header.C_BPartner_ID?.identifier || "-";
+  const vendorId = header.C_BPartner_ID?.id;
+  if (vendorId) {
+    try {
+      const bp = await idempiereApi(`/models/c_bpartner/${vendorId}?$select=Name,C_Greeting_ID`);
+      const name = String(bp?.Name || "").trim() || vendorDisplay;
+      const greeting = String(bp?.C_Greeting_ID?.identifier || "").trim();
+      // Jangan dobel kalau nama sudah diawali sapaan yang sama (mis. "PT" + "PT Maju Jaya").
+      const alreadyHas = greeting && `${name.toLowerCase()} `.startsWith(`${greeting.toLowerCase()} `);
+      vendorDisplay = greeting && !alreadyHas ? `${greeting} ${name}` : name;
+    } catch (err) {
+      console.warn("[generateOrderPDF] gagal mengambil Greeting vendor:", err?.message || err);
+    }
+  }
+
   const linesRes = await idempiereApi(
     `/models/c_orderline` +
       `?$filter=C_Order_ID eq ${orderId}` +
@@ -266,7 +285,7 @@ async function buildOrderPDF(orderId, documentNo, orgInfo, options = {}) {
   doc.setFont("courier", "normal").setFontSize(8);
   drawBox(0, (x) => {
     doc.text("Kepada :", x, infoY + 14);
-    writeLines([header.C_BPartner_ID?.identifier || "-"], x, infoY + 27);
+    writeLines([vendorDisplay], x, infoY + 27);
   });
   drawBox(1, (x) => {
     doc.text("Alamat Pengiriman", x, infoY + 14);

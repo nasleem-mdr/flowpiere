@@ -1,0 +1,65 @@
+/* Sengaja tanpa @layer, supaya menang atas reset global dan utility Tailwind */
+.permit-page { height: 100%; box-sizing: border-box; overflow: hidden; padding: 12px; font-size: 12px; }
+.permit-page .permit-wrap { height: 100%; min-height: 0; max-width: none; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+
+/* Judul dan tombol */
+.permit-page .permit-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.permit-page .permit-title { margin-right: auto; }
+.permit-page .permit-title h1 { font-size: 15px; }
+.permit-page .permit-title p { font-size: 12px; }
+.permit-page .permit-toolbar select { width: 16rem; max-width: 100%; }
+.permit-page .permit-btn { padding: 5px 14px; font-size: 12px; border-radius: 4px; }
+.permit-page .permit-alert { flex: none; padding: 8px 12px; font-size: 12px; }
+
+/* Header : detail = 2 : 1 */
+.permit-page .permit-form { flex: 2 1 0; min-height: 0; overflow-y: auto; }
+.permit-page .permit-detail { flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; border-radius: 4px; }
+
+/* Header: dua kolom, label rata kanan di samping isian */
+.permit-page .permit-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 32px; row-gap: 6px; padding: 12px 16px; border-radius: 4px; }
+.permit-page .permit-form label { display: grid; grid-template-columns: 34% minmax(0, 1fr); align-items: center; column-gap: 6px; font-size: 12px; font-weight: 400; }
+.permit-page .permit-form label.permit-wide { grid-column: 1 / -1; grid-template-columns: calc(17% - 3px) minmax(0, 1fr); }
+.permit-page .permit-label { text-align: right; }
+.permit-page .permit-label > span:last-child:not(.permit-label-text) { vertical-align: super; font-size: 10px; }
+.permit-page .permit-ref .permit-label-text { text-decoration: underline; text-underline-offset: 2px; }
+.permit-page input:not([type='checkbox']),
+.permit-page select { min-height: 28px; padding: 3px 8px; font-size: 12px; border-radius: 4px; }
+
+/* Tab bergaya iDempiere: teks dengan garis bawah biru */
+.permit-page .permit-tabs { flex: none; gap: 4px; padding: 0 8px; background: #fff; }
+.permit-page .permit-tabs button:not(.permit-btn) { padding: 7px 10px; font-size: 12px; font-weight: 400; color: #475569; background: transparent; border-radius: 0; border-bottom: 2px solid transparent; }
+.permit-page .permit-tabs button[aria-pressed='true'] { color: #1d4ed8; border-bottom-color: #3b82f6; }
+.permit-page .permit-tabs .permit-btn { margin: 3px 0 3px auto; padding: 3px 10px; }
+.permit-page .permit-count { flex: none; padding: 6px 12px; font-size: 12px; }
+
+/* Grid detail */
+.permit-page .permit-table { flex: 1; min-height: 0; overflow: auto; }
+.permit-page .permit-table table { font-size: 12px; }
+.permit-page .permit-table th { position: sticky; top: 0; z-index: 1; padding: 5px 8px; font-size: 12px; font-weight: 400; color: #0f172a; background: #e0f2fe; border-right: 1px solid #cbd5e1; }
+.permit-page .permit-table td { padding: 3px 8px; vertical-align: middle; }
+.permit-page .permit-table td.permit-empty { padding: 16px; }
+
+@media (max-width: 900px) {
+  .permit-page .permit-form { grid-template-columns: minmax(0, 1fr); }
+  .permit-page .permit-form label.permit-wide { grid-template-columns: 34% minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .permit-page .permit-toolbar .permit-title,
+  .permit-page .permit-toolbar select { width: 100%; }
+}
+
+/* Layar sangat pendek: kembali scroll satu halaman */
+@media (max-height: 480px) {
+  .permit-page { overflow-y: auto; }
+  .permit-page .permit-wrap { height: auto; }
+  .permit-page .permit-form { flex: none; overflow: visible; }
+  .permit-page .permit-detail { flex: none; max-height: 70vh; }
+}
+
+/* Panel detail bisa dilipat ke bawah: tersisa baris tab, header mengisi ruang */
+.permit-page .permit-tabs button.permit-toggle { display: flex; padding: 5px; margin-left: 4px; border: 0; border-radius: 4px; }
+.permit-page .permit-tabs button.permit-toggle:hover { background: #e2e8f0; }
+.permit-page .permit-detail.is-collapsed { flex: none; min-height: 0; }
+.permit-page .permit-detail.is-collapsed > :not(.permit-tabs),
+.permit-page .permit-detail.is-collapsed .permit-btn { display: none; }
+.permit-page .permit-detail.is-collapsed button.permit-toggle { margin-left: auto; }

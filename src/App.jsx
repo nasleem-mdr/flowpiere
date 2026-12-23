@@ -55,6 +55,7 @@ import ReceiptCustomerContainer  from '@/features/banking/payment/pages/ReceiptC
 import PaymentVendorContainer  from '@/features/banking/payment/pages/PaymentVendorContainer';
 import PaymentVendorList  from '@/features/banking/payment/pages/PaymentVendorList';
 
+import PermitContainer from '@/features/hse/permit/pages/PermitContainer';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -236,6 +237,9 @@ function AppContent() {
                           <GoodsReceiptContainer />
                         </ProtectedRoute>
                       } />
+                      {['/permit', '/permit/:id'].map((path) => (
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitContainer /></ProtectedRoute>} />
+                      ))}
                       <Route path="/internal-use" element={
                         <ProtectedRoute windowKey="internalUse">
                           <InternalUseContainer />
