@@ -1,0 +1,24 @@
+import { useEffect, useState } from 'react';
+import { PERMIT_TYPES, fetchAll } from '../api/permitApi';
+
+const option = (r) => [r.id, [r.DocumentNo, r.Name || r.Description].filter(Boolean).join(' - ')];
+const ACTIVE = '$filter=IsActive eq true';
+
+export default function usePermitOptions(id, onError) {
+  const [options, setOptions] = useState({ types: Object.entries(PERMIT_TYPES), users: [], partners: [], refs: [], hiras: [], permits: [], templates: [] });
+
+  useEffect(() => {
+    Promise.all([
+      fetchAll('ad_user', `${ACTIVE}&$select=Name&$orderby=Name`),
+      fetchAll('c_bpartner', `${ACTIVE}&$select=Name&$orderby=Name`),
+      fetchAll('hse_workreference', "$filter=HSEStatus eq 'AP'"),
+      fetchAll('hse_hira', "$filter=HSEStatus eq 'AP'"),
+      fetchAll('hse_permit', '$orderby=Created desc'),
+      fetchAll('hse_personneltemplate', `${ACTIVE}&$orderby=Name`),
+    ]).then(([u, b, w, h, p, templates]) => setOptions((o) => ({
+      ...o, users: u.map(option), partners: b.map(option), refs: w.map(option), hiras: h.map(option), permits: p.map(option), templates,
+    }))).catch(onError);
+  }, [id, onError]);
+
+  return options;
+}

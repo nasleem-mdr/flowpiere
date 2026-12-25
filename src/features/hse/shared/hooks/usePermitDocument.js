@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { getLoginInfo } from '@/shared/hooks/useLoginInfo';
+import { toApi, fromApi, save, getPermit, fkId } from '../api/permitApi';
+import { HEADER, LOOKUPS, AFTER_SUBMIT } from '../utils/permitFields';
+import usePermitOptions from './usePermitOptions';
+import usePermitRows from './usePermitRows';
+
+const newHeader = () => ({ DateDoc: new Date().toLocaleDateString('en-CA'), PermitType: 'HW', Requester_ID: getLoginInfo().userId ?? '' });
+
+export default function usePermitDocument() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [doc, setDoc] = useState(null);
+  const [header, setHeader] = useState(newHeader);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const fail = useCallback((e) => setMessage({ error: true, text: e.message }), []);
+  const options = usePermitOptions(id, fail);
+  const { rows, loadRows, saveRows, patchRow, addRow, dropRow } = usePermitRows();
+
+  const status = doc ? fkId(doc.HSEStatus) : 'DR';
+  const docStatus = doc ? fkId(doc.DocStatus) : 'DR';
+  const headerOpen = ['DR', 'NA', 'IN'].includes(docStatus);
+  const closureOpen = headerOpen || status !== 'CL';
+
+  const load = useCallback(async () => {
+    if (!id) { setDoc(null); setHeader(newHeader()); await loadRows(); return; }
+    const d = await getPermit(id);
+    setDoc(d);
+    const value = ([f, , t]) => t === 'check' ? d[f] === true || d[f] === 'Y' : t === 'select' ? fkId(d[f]) ?? '' : fromApi(d[f], t === 'area' ? 'text' : t);
+    setHeader({ ...Object.fromEntries(HEADER.map((f) => [f[0], value(f)])), Requester_ID: fkId(d.Requester_ID) ?? '' });
+    await loadRows(id);
+  }, [id, loadRows]);
+
+  useEffect(() => { load().catch(fail); }, [load, fail]);
+
+  const change = (field, value) => setHeader((h) => ({ ...h, [field]: value }));
+
+  function headerBody() {
+    const body = {};
+    for (const [f, , t] of HEADER) {
+      if (f === 'IsApproved') continue; // diisi workflow
+      body[f] = t === 'check' ? !!header[f] : toApi(header[f] ?? '', t === 'area' ? 'text' : t);
+    }
+    // REST menolak null pada field lookup: lewati bila memang kosong, kirim -1 untuk mengosongkan
+    for (const f of LOOKUPS) {
+      body[f] = Number(header[f]) || -1;
+      if (body[f] === -1 && fkId(doc?.[f]) == null) delete body[f];
+    }
+    return body;
+  }
+
+  async function persist() {
+    let permitId = doc?.id;
+    if (headerOpen) {
+      const missing = HEADER.filter(([f, , , req]) => req && !header[f]).map(([, label]) => label);
+      if (missing.length) throw new Error(`Lengkapi dulu: ${missing.join(', ')}`);
+      const body = headerBody();
+      if (!permitId) body.AD_Org_ID = getLoginInfo().orgId;
+      permitId = (await save('hse_permit', permitId, body)).id;
+    } else if (closureOpen) {
+      await save('hse_permit', permitId, { IsWorkAreaChecked: !!header[AFTER_SUBMIT[0]], ClosureNote: toApi(header.ClosureNote ?? '', 'text') });
+    }
+    // Dokumen baru belum punya baris; checklist & equipment dibuat server dari template
+    if (doc) await saveRows(permitId, status, fkId(doc.AD_Org_ID));
+    return permitId;
+  }
+
+  async function run(submit) {
+    setBusy(true); setMessage(null);
+    try {
+      const permitId = await persist();
+      if (submit) await save('hse_permit', permitId, { 'doc-action': docStatus === 'NA' ? 'PR' : 'CO' });
+      setMessage({ text: submit ? 'Permit diajukan untuk review.' : 'Permit disimpan.' });
+      if (String(permitId) !== id) navigate(`/permit/${permitId}`); else await load();
+    } catch (e) {
+      fail(e);
+      // Tiap baris disimpan terpisah: samakan lagi dengan server agar tidak POST ganda
+      if (doc) await load().catch(() => {});
+    } finally { setBusy(false); }
+  }
+
+  const openDoc = (value) => { setMessage(null); navigate(value ? `/permit/${value}` : '/permit'); };
+
+  return { id, doc, header, options, busy, message, status, headerOpen, closureOpen, rows, change, openDoc, run, patchRow, addRow, dropRow };
+}

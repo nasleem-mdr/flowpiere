@@ -1,0 +1,44 @@
+diff --git a/src/features/hse/shared/HseDocContainer.jsx b/src/features/hse/shared/HseDocContainer.jsx
+index 4375d28d..917bfbdf 100644
+--- a/src/features/hse/shared/HseDocContainer.jsx
++++ b/src/features/hse/shared/HseDocContainer.jsx
+@@ -195,6 +195,25 @@ export default function HseDocContainer({ kind }) {
+     }
+   }
+ 
++  // Work Reference yang sudah Approved hanya bisa ditutup (DocAction CL di org.nsoft.hse)
++  const hseStatus = fkId(doc?.HSEStatus);
++  const approved = kind === 'workReference' && hseStatus === 'AP';
++  const closed = kind === 'workReference' && hseStatus === 'CL';
++
++  async function closeDoc() {
++    if (!window.confirm(`Tutup dokumen ${doc.DocumentNo}? Tindakan ini tidak bisa dibatalkan.`)) return;
++    setBusy(true); setMessage(null);
++    try {
++      await save(table, doc.id, { 'doc-action': 'CL' });
++      await load();
++      setMessage({ text: `${title} ditutup.` });
++    } catch (e) {
++      fail(e);
++    } finally {
++      setBusy(false);
++    }
++  }
++
+   const openDoc = (value) => { setMessage(null); navigate(value ? `${path}/${value}` : path); };
+ 
+   const renderField = (f) => (
+@@ -248,8 +267,11 @@ export default function HseDocContainer({ kind }) {
+             </select>
+             <span className="text-sm">/ {doc ? doc.HSEStatus?.identifier || fkId(doc.HSEStatus) : 'Draft'}</span>
+           </div>
+-          <button disabled={busy || filling || !open} onClick={() => run(false)}>Simpan</button>
+-          <button disabled={busy || filling || !doc || !open} onClick={() => run(true)}>Ajukan</button>
++          {approved && <button disabled={busy} onClick={closeDoc}>Tutup</button>}
++          {!approved && !closed && <>
++            <button disabled={busy || filling || !open} onClick={() => run(false)}>Simpan</button>
++            <button disabled={busy || filling || !doc || !open} onClick={() => run(true)}>Ajukan</button>
++          </>}
+         </div>
+         {message && <div role="alert" className={`seo-alert rounded-lg p-3 text-sm ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message.text}</div>}
+         <section className="seo-grid">

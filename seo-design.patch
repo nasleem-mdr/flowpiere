@@ -1,0 +1,137 @@
+diff --git a/src/css/SeoForm.css b/src/css/SeoForm.css
+new file mode 100644
+index 00000000..8fcccc17
+--- /dev/null
++++ b/src/css/SeoForm.css
+@@ -0,0 +1,23 @@
++.seo-page { container-type: inline-size; height: 100%; overflow-y: auto; background: #f8fafc; color: #0f172a; padding: 16px; }
++.seo-card { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #a5f3fc; border-radius: 8px; }
++.seo-head { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 24px 32px; }
++.seo-head h1 { font-size: 22px; font-weight: 700; }
++.seo-head p { max-width: 32rem; margin-top: 4px; }
++.seo-head svg { width: 128px; flex: none; }
++.seo-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 32px; border-block: 1px solid #a5f3fc; }
++.seo-doc { display: flex; flex: 1 1 14rem; gap: 8px; align-items: center; min-width: 0; }
++.seo-doc select { min-width: 0; max-width: 16rem; }
++.seo-bar button { min-width: 128px; padding: 8px 16px; border-radius: 6px; background: #1c1c1c; color: #fff; text-transform: uppercase; font-size: 14px; }
++.seo-bar button:disabled { opacity: .4; }
++.seo-page .seo-alert { margin: 16px 32px 0; }
++.seo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 68px; padding: 24px 40px 32px; }
++.seo-grid label { display: flex; flex-direction: column; gap: 4px; }
++.seo-grid label.is-wide { grid-column: 1 / -1; }
++.seo-grid :is(input, select, textarea) { min-height: 48px; background-color: #f2f2f2; border-color: #67e8f9; }
++.seo-grid textarea { min-height: 90px; resize: vertical; }
++@container (max-width: 560px) {
++  .seo-head { padding: 16px; }
++  .seo-head svg { width: 72px; }
++  .seo-bar { padding: 12px 16px; }
++  .seo-grid { grid-template-columns: minmax(0, 1fr); padding: 16px; }
++}
+diff --git a/src/features/hse/shared/HseDocContainer.jsx b/src/features/hse/shared/HseDocContainer.jsx
+index c989723f..8d9492be 100644
+--- a/src/features/hse/shared/HseDocContainer.jsx
++++ b/src/features/hse/shared/HseDocContainer.jsx
+@@ -4,7 +4,9 @@ import { idempiereApi } from '@/api/idempiereApi';
+ import { getLoginInfo } from '@/shared/hooks/useLoginInfo';
+ import { fetchAll, toApi, fromApi, save, remove, fkId } from '../permit/api/permitApi';
+ import { FORMS, LISTS } from './hseForms';
++import SeoHeader from './SeoHeader';
+ import '@/css/PermitContainer.css';
++import '@/css/SeoForm.css';
+ 
+ const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-slate-900 disabled:bg-slate-100 disabled:text-slate-500';
+ const btn = 'permit-btn rounded-lg border border-slate-900 px-4 py-2 text-sm font-semibold disabled:opacity-40';
+@@ -28,10 +30,11 @@ function Field({ field: [, label, type, req, source], values, options, disabled,
+   const props = { className: inputCls, value: value ?? '', disabled, onChange: (e) => onChange(e.target.value) };
+   const required = typeof req === 'function' ? req(values) : req;
+   return (
+-    <label className={type === 'ref' ? 'permit-ref' : ''}>
++    <label className={type === 'textarea' ? 'is-wide' : type === 'ref' ? 'permit-ref' : ''}>
+       <span className="permit-label"><span className="permit-label-text">{label}</span>{required && <span className="text-rose-500"> *</span>}</span>
+       {type === 'select' || type === 'ref'
+         ? <select {...props}><option value="">Pilih...</option>{(LISTS[source] || options[source] || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
++        : type === 'textarea' ? <textarea rows={3} {...props} />
+         : <input type={type} {...props} />}
+     </label>
+   );
+@@ -134,6 +137,33 @@ export default function HseDocContainer({ kind }) {
+     }
+   }
+ 
++  const openDoc = (value) => { setMessage(null); navigate(value ? `${path}/${value}` : path); };
++
++  if (kind === 'seo') return (
++    <div className="seo-page">
++      <div className="seo-card">
++        <SeoHeader />
++        <div className="seo-bar">
++          <div className="seo-doc">
++            <select aria-label="Nomor dokumen" className={inputCls} value={id || ''} onChange={(e) => openDoc(e.target.value)}>
++              <option value="">Dokumen baru</option>
++              {(options.docs || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
++            </select>
++            <span className="text-sm">/ {doc ? doc.HSEStatus?.identifier || fkId(doc.HSEStatus) : 'Draft'}</span>
++          </div>
++          <button disabled={busy || !open} onClick={() => run(false)}>Simpan</button>
++          <button disabled={busy || !doc || !open} onClick={() => run(true)}>Ajukan</button>
++        </div>
++        {message && <div role="alert" className={`seo-alert rounded-lg p-3 text-sm ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message.text}</div>}
++        <section className="seo-grid">
++          {fields.map((f) => (
++            <Field key={f[0]} field={f} values={header} options={options} value={header[f[0]]} disabled={!open} onChange={(v) => change(f[0], v)} />
++          ))}
++        </section>
++      </div>
++    </div>
++  );
++
+   return (
+     <div className="permit-page h-full overflow-y-auto bg-slate-50 p-4 text-slate-800">
+       <div className="permit-wrap">
+diff --git a/src/features/hse/shared/SeoHeader.jsx b/src/features/hse/shared/SeoHeader.jsx
+new file mode 100644
+index 00000000..1483ce5f
+--- /dev/null
++++ b/src/features/hse/shared/SeoHeader.jsx
+@@ -0,0 +1,20 @@
++import React from 'react';
++
++export default function SeoHeader() {
++  return (
++    <header className="seo-head">
++      <div>
++        <h1>SAFETY ENVIRONMENT OBSERVATION</h1>
++        <p>Semua karyawan dapat membantu terciptanya kondisi aman saat bekerja dengan ikut berpartisipasi aktif melalui SEO.</p>
++      </div>
++      <svg viewBox="0 0 120 130" role="img" aria-label="Helm dan kacamata keselamatan" stroke="#222" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round">
++        <path d="M10 56C12 28 32 10 60 10s48 18 50 46Z" fill="#ffd814" />
++        <path d="M46 13v34M74 13v34" fill="none" />
++        <rect x="4" y="56" width="112" height="12" rx="6" fill="#ffd814" />
++        <path d="M4 92h10v18H4zM106 92h10v18h-10z" fill="#666" />
++        <path d="M14 96c0-20 92-20 92 0 0 17-10 27-24 27-12 0-14-11-22-11s-10 11-22 11c-14 0-24-10-24-27Z" fill="#e5e7eb" />
++        <path d="M26 101c0-9 5-11 14-11M52 90h4" fill="none" />
++      </svg>
++    </header>
++  );
++}
+diff --git a/src/features/hse/shared/hseForms.js b/src/features/hse/shared/hseForms.js
+index 90b71b84..98ca7cb0 100644
+--- a/src/features/hse/shared/hseForms.js
++++ b/src/features/hse/shared/hseForms.js
+@@ -28,11 +28,11 @@ export const FORMS = {
+     title: 'SEO', table: 'hse_seo', path: '/hse/seo',
+     defaults: { ObservationType: 'UA', Category: 'PP' },
+     fields: [
+-      ['DateDoc', 'Tanggal dokumen', 'date', true], ['EventDate', 'Waktu kejadian', 'datetime-local', true],
+-      ['ObservationType', 'Jenis observasi', 'select', true, 'observations'], ['Category', 'Kategori', 'select', true, 'categories'],
+-      ['WorkLocation', 'Lokasi kerja', 'text', true], ['ObservedPerson_ID', 'Orang terkait', 'ref', false, 'users'],
+-      ['PIC_ID', 'PIC', 'ref', (h) => h.ObservationType !== 'PO', 'users'], ['DueDate', 'Batas waktu', 'date'],
+-      ['Description', 'Uraian', 'text', true], ['ImmediateAction', 'Tindakan segera', 'text'],
++      ['DateDoc', 'Tanggal Dokumen', 'date', true], ['EventDate', 'Waktu Kejadian', 'datetime-local', true],
++      ['ObservationType', 'Jenis Observasi', 'select', true, 'observations'], ['Category', 'Kategori', 'select', true, 'categories'],
++      ['WorkLocation', 'Lokasi Kejadian', 'text', true], ['ObservedPerson_ID', 'Orang terkait', 'ref', false, 'users'],
++      ['PIC_ID', 'PIC', 'ref', (h) => h.ObservationType !== 'PO', 'users'], ['DueDate', 'Batas Waktu', 'date'],
++      ['Description', 'Uraian kejadian', 'textarea', true], ['ImmediateAction', 'Tindakan segera', 'textarea'],
+     ],
+   },
+   hira: {

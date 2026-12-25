@@ -5,6 +5,7 @@ const list = (s) => s.split(',').map((x) => x.split('='));
 
 export const LISTS = {
   sourceTypes: list('MN=Manual,IN=Internal,PO=Purchase Order,SO=Sales Order,PJ=Project,RQ=Request / Work Order'),
+  statuses: list('DR=Draft,RV=Menunggu Review HSE,AP=Approved,CL=Closed'),
   observations: list('UA=Unsafe Act,UC=Unsafe Condition,PO=Positive Observation,IM=Improvement,NM=Near Miss'),
   categories: list('PP=PPE,HK=Housekeeping,EL=Electrical,WH=Work at Height,FR=Fire,MC=Machine,EV=Environment,OT=Other'),
   controls: list('EL=Elimination,SU=Substitution,EN=Engineering,AD=Administrative,PP=PPE'),
@@ -15,13 +16,16 @@ export const FORMS = {
   workReference: {
     title: 'Work Reference', table: 'hse_workreference', path: '/hse/work-reference',
     defaults: { SourceType: 'MN' },
+    // Urutan mengikuti desain (dua kolom, baca kiri ke kanan)
     fields: [
-      ['DateDoc', 'Tanggal dokumen', 'date', true], ['SourceType', 'Sumber', 'select', true, 'sourceTypes'],
+      ['DateDoc', 'Tanggal Dokumen', 'date', true], ['SourceType', 'Rujukan/Sumber', 'select', true, 'sourceTypes'],
       ['C_Order_ID', 'Order', 'ref', true, 'orders', src('PO', 'SO')], ['C_Project_ID', 'Project', 'ref', true, 'projects', src('PJ')],
-      ['R_Request_ID', 'Request', 'ref', true, 'requests', src('RQ')], ['WorkLocation', 'Lokasi kerja', 'text'],
-      ['StartDate', 'Mulai', 'date'], ['EndDate', 'Selesai', 'date'],
+      ['R_Request_ID', 'Request', 'ref', true, 'requests', src('RQ')], ['C_BPartner_ID', 'Business Partner', 'ref', false, 'partners'],
+      ['WorkLocation', 'Lokasi Kejadian', 'text'], ['HSEStatus', 'Status Dokumen', 'status'],
+      ['StartDate', 'Tanggal Mulai', 'date'], ['EndDate', 'Tanggal Selesai', 'date'],
       // Untuk sumber transaksi, server mengisi uraian kosong dari dokumen asal
-      ['Description', 'Uraian pekerjaan', 'text', (h) => src('MN', 'IN')(h)],
+      ['Description', 'Uraian Pekerjaan', 'textarea', (h) => src('MN', 'IN')(h)],
+      ['StatusNote', 'Catatan', 'textarea'],
     ],
   },
   seo: {

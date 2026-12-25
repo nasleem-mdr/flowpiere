@@ -78,6 +78,12 @@ export default function PermitContainer() {
     let permitId = doc?.id;
     if (headerOpen) {
       const body = Object.fromEntries(HEADER.map(([f, , t]) => [f, NUMERIC.includes(f) ? Number(header[f]) || null : toApi(header[f], t)]));
+      // REST menolak null pada field lookup: lewati bila memang kosong, kirim -1 untuk mengosongkan
+      for (const f of NUMERIC) {
+        if (body[f] !== null) continue;
+        if (fkId(doc?.[f]) == null) delete body[f];
+        else body[f] = -1;
+      }
       if (!permitId) body.AD_Org_ID = getLoginInfo().orgId;
       permitId = (await save('hse_permit', permitId, body)).id;
     }

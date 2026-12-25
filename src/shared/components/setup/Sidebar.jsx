@@ -6,7 +6,7 @@ import { getMenuSections } from '@/config/menuConfig';
 import { useAccess } from '@/context/AccessContext';
 import '@/css/Sidebar.css';
 
-const menuSections = getMenuSections(['procurement', 'sales', 'payment', 'linkreport', 'master']);
+const menuSections = getMenuSections(['procurement', 'hse', 'sales', 'payment', 'linkreport', 'master']);
 
 const MOBILE_BREAKPOINT = 768;
 

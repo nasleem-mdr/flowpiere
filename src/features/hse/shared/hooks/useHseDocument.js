@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { idempiereApi } from '@/api/idempiereApi';
+import { getLoginInfo } from '@/shared/hooks/useLoginInfo';
+import { fetchAll, save, remove, fkId } from '@/features/hse/shared/api/permitApi';
+import { FORMS } from '../hseForms';
+import { today, now, SOURCES, read, write, missing } from '@/features/hse/shared/utils/hseUtils';
+import useHseOptions from './useHseOptions';
+
+export default function useHseDocument(kind) {
+  const { title, table, path, defaults, fields, lines } = FORMS[kind];
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const newHeader = useCallback(() => ({ ...defaults, DateDoc: today(), ...(kind === 'seo' && { EventDate: now() }) }), [defaults, kind]);
+  const [doc, setDoc] = useState(null);
+  const [header, setHeader] = useState(newHeader);
+  const [rows, setRows] = useState([]);
+  const [deleted, setDeleted] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [filling, setFilling] = useState(false);
+  const [labels, setLabels] = useState({});
+  const fillSeq = useRef(0); // abaikan respons auto fill yang sudah basi
+  const cancelFill = () => { fillSeq.current += 1; setFilling(false); };
+
+  const fail = (e) => setMessage({ error: true, text: e.message });
+  const docStatus = doc ? fkId(doc.DocStatus) : 'DR';
+  const open = ['DR', 'NA', 'IN'].includes(docStatus);
+  const linesOpen = !!doc && fkId(doc.HSEStatus) === 'DR';
+
+  const load = useCallback(async () => {
+    setDeleted([]);
+    cancelFill();
+    setLabels({});
+    if (!id) { setDoc(null); setHeader(newHeader()); setRows([]); return; }
+    const d = await idempiereApi(`/models/${table}/${id}`);
+    const children = lines ? await fetchAll(lines.table, `$filter=${lines.parent} eq ${id}&$orderby=SeqNo`) : [];
+    setDoc(d);
+    setHeader(read(fields, d));
+    setLabels(Object.fromEntries(Object.entries(d).filter(([, v]) => v?.identifier).map(([k, v]) => [k, v.identifier])));
+    setRows(children.map((r) => ({ ...read(lines.fields, r), key: r.id, id: r.id,
+      risk: [r.InitialRisk, r.ResidualRisk].map((x) => x?.identifier || x || '-') })));
+  }, [id, table, fields, lines, newHeader]);
+
+  useEffect(() => { load().catch(fail); }, [load]);
+
+  const source = header.SourceType;
+  const options = useHseOptions({ kind, id, table, fields, source, onError: fail });
+
+  // Seperti WorkSourceCallout: isi Business Partner dan uraian dari dokumen yang dipilih
+  async function fillFromSource(column, sourceId) {
+    cancelFill();
+    if (!sourceId) return;
+    const seq = fillSeq.current;
+    const [sourceTable, textColumn] = SOURCES[column];
+    setFilling(true);
+    try {
+      const r = await idempiereApi(`/models/${sourceTable}/${sourceId}?$select=C_BPartner_ID,${textColumn}`);
+      if (seq !== fillSeq.current) return;
+      const partner = fkId(r.C_BPartner_ID);
+      const text = String(r[textColumn] || '').trim().slice(0, 2000);
+      if (partner) setLabels((l) => ({ ...l, C_BPartner_ID: r.C_BPartner_ID.identifier }));
+      setHeader((h) => ({ ...h, ...(partner && { C_BPartner_ID: partner }), ...(text && { Description: text }) }));
+    } catch (e) {
+      if (seq === fillSeq.current) fail(e);
+    } finally {
+      if (seq === fillSeq.current) setFilling(false);
+    }
+  }
+
+  const change = (f, v) => {
+    // Ganti sumber = kosongkan semua referensi lama (SourceTypeCallout)
+    if (f === 'SourceType') cancelFill();
+    setHeader((h) => ({ ...h, [f]: v, ...(f === 'SourceType' && { C_Order_ID: '', C_Project_ID: '', R_Request_ID: '' }) }));
+    if (SOURCES[f]) fillFromSource(f, v);
+  };
+  const editRow = (key, f, v) => setRows((s) => s.map((r) => (r.key === key ? { ...r, [f]: v, dirty: true } : r)));
+  const addRow = () => setRows((s) => [...s, { key: `new-${Date.now()}`, dirty: true, SeqNo: Math.max(0, ...s.map((r) => Number(r.SeqNo))) + 10 }]);
+  const dropRow = (row) => {
+    if (row.id) setDeleted((d) => [...d, row.id]);
+    setRows((s) => s.filter((r) => r.key !== row.key));
+  };
+
+  async function persist() {
+    const empty = open ? missing(fields, header) : [];
+    if (linesOpen) rows.forEach((r, i) => empty.push(...missing(lines?.fields || [], r).map((l) => `${l} (baris ${i + 1})`)));
+    if (empty.length) throw new Error(`Lengkapi dulu: ${empty.join(', ')}`);
+    let docId = doc?.id;
+    if (open) {
+      let body = write(fields, header);
+      if (!docId) {
+        body = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null));
+        body.AD_Org_ID = getLoginInfo().orgId;
+      } else {
+        // REST menolak null pada field lookup: lewati bila memang kosong, kirim -1 untuk mengosongkan
+        for (const [f, , t] of fields) {
+          if (t !== 'ref' || body[f] !== null) continue;
+          if (fkId(doc[f]) == null) delete body[f];
+          else body[f] = -1;
+        }
+      }
+      docId = (await save(table, docId, body)).id;
+    }
+    if (linesOpen) {
+      for (const rowId of deleted) {
+        await remove(lines.table, rowId);
+        setDeleted((d) => d.filter((x) => x !== rowId));
+      }
+      for (const row of rows.filter((r) => r.dirty)) {
+        const body = write(lines.fields, row);
+        if (!row.id) Object.assign(body, { [lines.parent]: docId, AD_Org_ID: fkId(doc.AD_Org_ID) });
+        const saved = await save(lines.table, row.id, body);
+        // Tandai tersimpan agar tidak POST ganda bila baris berikutnya gagal
+        setRows((s) => s.map((r) => (r.key === row.key ? { ...r, id: saved.id, dirty: false } : r)));
+      }
+    }
+    return docId;
+  }
+
+  async function run(submit) {
+    setBusy(true); setMessage(null);
+    let docId;
+    try {
+      docId = await persist();
+      if (submit) await save(table, docId, { 'doc-action': docStatus === 'NA' ? 'PR' : 'CO' });
+      setMessage({ text: submit ? `${title} diajukan.` : `${title} disimpan.` });
+      if (String(docId) === id) await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      if (docId && String(docId) !== id) navigate(`${path}/${docId}`);
+      setBusy(false);
+    }
+  }
+
+  // Work Reference yang sudah Approved hanya bisa ditutup (DocAction CL di org.nsoft.hse)
+  const hseStatus = fkId(doc?.HSEStatus);
+  const approved = kind === 'workReference' && hseStatus === 'AP';
+  const closed = kind === 'workReference' && hseStatus === 'CL';
+
+  async function closeDoc() {
+    setBusy(true); setMessage(null);
+    try {
+      await save(table, doc.id, { 'doc-action': 'CL' });
+      await load();
+      setMessage({ text: `${title} ditutup.` });
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const openDoc = (value) => { setMessage(null); navigate(value ? `${path}/${value}` : path); };
+
+  return { title, fields, lines, id, doc, header, rows, options, labels, source, busy, filling, message,
+    open, linesOpen, approved, closed, change, editRow, addRow, dropRow, openDoc, run, closeDoc };
+}

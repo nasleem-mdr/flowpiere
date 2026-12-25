@@ -55,8 +55,10 @@ import ReceiptCustomerContainer  from '@/features/banking/payment/pages/ReceiptC
 import PaymentVendorContainer  from '@/features/banking/payment/pages/PaymentVendorContainer';
 import PaymentVendorList  from '@/features/banking/payment/pages/PaymentVendorList';
 
-import PermitContainer from '@/features/hse/permit/pages/PermitContainer';
-import HseDocContainer from '@/features/hse/shared/HseDocContainer';
+import PermitPage from '@/features/hse/pages/PermitPage';
+import WorkReferencePage from '@/features/hse/pages/WorkReferencePage';
+import SeoPage from '@/features/hse/pages/SeoPage';
+import HiraPage from '@/features/hse/pages/HiraPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -238,11 +240,11 @@ function AppContent() {
                           <GoodsReceiptContainer />
                         </ProtectedRoute>
                       } />
-                      {[['workReference', 'hseWorkReference', '/hse/work-reference'], ['seo', 'hseSeo', '/hse/seo'], ['hira', 'hseHira', '/hse/hira']].flatMap(([kind, windowKey, base]) => [base, `${base}/:id`].map((path) => (
-                        <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><HseDocContainer key={kind} kind={kind} /></ProtectedRoute>} />
+                      {[['hseWorkReference', '/hse/work-reference', WorkReferencePage], ['hseSeo', '/hse/seo', SeoPage], ['hseHira', '/hse/hira', HiraPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
                       {['/permit', '/permit/:id'].map((path) => (
-                        <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitContainer /></ProtectedRoute>} />
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitPage /></ProtectedRoute>} />
                       ))}
                       <Route path="/internal-use" element={
                         <ProtectedRoute windowKey="internalUse">
