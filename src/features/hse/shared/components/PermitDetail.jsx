@@ -2,8 +2,14 @@ import React, { useState } from 'react';
 import IconButton from '../../shared/components/IconButton';
 import { DETAIL_TABS } from '../utils/permitFields';
 import { fieldCls, fieldStyle } from './PermitHeaderForm';
+import { fromApi } from '../api/permitApi';
 
-export default function PermitDetail({ doc, status, busy, options, rows, patchRow, addRow, dropRow }) {
+// Diisi server dari master unit, jadi tidak bisa diketik selama unit terpilih
+const FROM_UNIT = ['Name', 'CertificateNo', 'CertificateExpiry', 'IsCertified'];
+const CERTIFICATE = ['CertificateNo', 'CertificateExpiry', 'IsCertified'];
+const isTrue = (v) => v === true || v === 'Y';
+
+export default function PermitDetail({ doc, header, status, busy, options, rows, patchRow, addRow, dropRow }) {
   const [tab, setTab] = useState('personnel');
   const { cols, open, noDelete, label } = DETAIL_TABS[tab];
   const tabOpen = !!doc && open.includes(status);
@@ -18,8 +24,38 @@ export default function PermitDetail({ doc, status, busy, options, rows, patchRo
     });
   };
 
+  const today = new Date().toLocaleDateString('en-CA');
+  // Alasan unit tidak bisa dipilih (server juga menolaknya)
+  const unavailable = (unit, row) => {
+    if (isTrue(unit.IsOutOfService)) return 'rusak';
+    const expiry = fromApi(unit.CertificateExpiry, 'date');
+    if (expiry && expiry < today) return 'sertifikat expired';
+    return rows.equipment.some((r) => r.key !== row.key && String(r.HSE_Equipment_ID) === String(unit.id)) ? 'sudah dipakai' : '';
+  };
+
+  // Sama dengan EquipmentCallout di org.nsoft.hse
+  const pickUnit = (row, value) => {
+    const unit = options.equipment.find((x) => String(x.id) === value);
+    patchRow('equipment', row.key, unit ? {
+      HSE_Equipment_ID: value,
+      Name: unit.Name ?? '',
+      CertificateNo: unit.CertificateNo ?? '',
+      CertificateExpiry: fromApi(unit.CertificateExpiry, 'date'),
+      IsCertificateRequired: isTrue(unit.IsCertificateRequired) || !!row.IsCertificateRequired,
+      IsCertified: !!unit.CertificateNo,
+    } : { HSE_Equipment_ID: '', CertificateNo: '', CertificateExpiry: '', IsCertified: false });
+  };
+
+  const certificateRequired = rows.equipment.filter((r) => r.IsCertificateRequired);
+  const permitEnd = (header.EndTime || '').slice(0, 10);
+  const certificateReady = certificateRequired.filter((r) => r.IsCertified && r.CertificateNo
+    && !(r.CertificateExpiry && r.CertificateExpiry < permitEnd));
+
   const cell = (row, [f, l, type]) => {
-    if (type === 'check') return <input type="checkbox" aria-label={l} className="size-5 accent-cyan-500" checked={!!row[f]} disabled={!tabOpen} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.checked })} />;
+    // Setelah unit dilepas, server mengosongkan sertifikat saat simpan: isi manual sesudahnya
+    const fromUnit = tab === 'equipment' && ((!!row.HSE_Equipment_ID && FROM_UNIT.includes(f))
+      || (!row.HSE_Equipment_ID && row.hadUnit && CERTIFICATE.includes(f)));
+    if (type === 'check') return <input type="checkbox" aria-label={l} className="size-5 accent-cyan-500" checked={!!row[f]} disabled={!tabOpen || fromUnit} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.checked })} />;
     const props = { 'aria-label': l, className: fieldCls, style: fieldStyle, value: row[f] ?? '' };
     if (type === 'template') {
       const current = String(row[f] ?? '');
@@ -31,7 +67,20 @@ export default function PermitDetail({ doc, status, busy, options, rows, patchRo
         </select>
       );
     }
-    const locked = tab === 'personnel' && (f === 'SeqNo' || !!row.HSE_PersonnelTemplate_ID);
+    if (type === 'equipment') {
+      const current = String(row[f] ?? '');
+      return (
+        <select {...props} className={`${fieldCls} min-w-48`} disabled={!tabOpen} onChange={(e) => pickUnit(row, e.target.value)}>
+          <option value="">Pilih unit...</option>
+          {current && !options.equipment.some((x) => String(x.id) === current) && <option value={current}>{row.Name}</option>}
+          {options.equipment.map((x) => {
+            const reason = String(x.id) === current ? '' : unavailable(x, row);
+            return <option key={x.id} value={x.id} disabled={!!reason}>{[x.Value, x.Name].filter(Boolean).join(' - ')}{reason && ` (${reason})`}</option>;
+          })}
+        </select>
+      );
+    }
+    const locked = fromUnit || (tab === 'personnel' && (f === 'SeqNo' || !!row.HSE_PersonnelTemplate_ID));
     return <input type={type} {...props} disabled={!tabOpen || locked} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.value })} />;
   };
 
@@ -46,8 +95,9 @@ export default function PermitDetail({ doc, status, busy, options, rows, patchRo
         <IconButton icon="plus" label={`Tambah ${label.toLowerCase()}`} variant="add" disabled={!tabOpen || busy} onClick={() => addRow(tab)} />
       </div>
       {tab === 'checklist' && <p className="text-xs font-semibold" style={{ padding: '12px 24px 0' }}>{mandatory.filter((r) => r.IsChecked).length} dari {mandatory.length} item wajib sudah dicek</p>}
+      {tab === 'equipment' && certificateRequired.length > 0 && <p className="text-xs font-semibold" style={{ padding: '12px 24px 0' }}>{certificateReady.length} dari {certificateRequired.length} alat wajib sertifikat sudah lengkap</p>}
       <div className="overflow-x-auto" style={{ padding: '12px clamp(16px, 4vw, 56px) 24px' }}>
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="w-full min-w-[900px] text-sm">
           <thead><tr>{cols.map(([f, l]) => <th key={f} className="p-1 text-center font-normal">{l}</th>)}<th /></tr></thead>
           <tbody>
             {rows[tab].map((row) => (

@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useWorkflowActivities, useWorkflowDecision, useWorkflowDocumentDetail, useWorkflowAttachments } from '../hooks';
 import { WorkflowActivityCard, WorkflowDetailSheet, DecisionModal, ForwardModal, AttachmentViewerModal } from '../components';
+import DocumentModal from '../components/DocumentModal';
 import '@/css/WorkflowApproval.css';
 import '@/css/WorkflowApproval.timeline.css';
 import '@/css/WorkflowApproval.attachment.css';
@@ -14,6 +15,8 @@ export default function WorkflowApprovalContainer() {
   const { attachments, loading: attLoading, loadAttachments, clearAttachments, fetchAttachmentBlob } =
     useWorkflowAttachments();
   const [attachOpen, setAttachOpen] = useState(false);
+  // Snapshot activity, supaya auto-refresh tidak menutup dokumen yang sedang diisi
+  const [openDoc, setOpenDoc] = useState(null);
 
   const [selectedId, setSelectedId] = useState(null);
   const [keyword, setKeyword]     = useState('');
@@ -163,10 +166,20 @@ export default function WorkflowApprovalContainer() {
             attachmentCount={attachments.length}
             attachmentsLoading={attLoading}
             onOpenAttachments={() => setAttachOpen(true)}
+            onOpenDocument={(title) => setOpenDoc({ activity: selected, title, lines: detail?.lines })}
           />
         </section>
       </div>
 
+      {openDoc && (
+        <DocumentModal
+          activity={openDoc.activity}
+          title={openDoc.title}
+          fallbackLines={openDoc.lines}
+          onClose={() => setOpenDoc(null)}
+          onSaved={() => { if (selected?.id === openDoc.activity.id) loadDetail(selected); }}
+        />
+      )}
       <DecisionModal
         open={!!decision}
         action={decision?.action}

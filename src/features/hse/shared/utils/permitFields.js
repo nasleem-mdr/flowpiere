@@ -12,7 +12,8 @@ export const HEADER = [
   ['GasTest', 'Gas Test', 'area'], ['EmergencyPlan', 'Rencana Darurat', 'area'],
   ['HSEOfficer_ID', 'HSE Officer', 'select', false, 'users'],
   ['IsWorkAreaChecked', 'Check Area Pekerjaan', 'check'], ['IsApproved', 'Approved', 'check'],
-  ['ClosureNote', 'Closure Note', 'text', false, null, 'lg:col-span-4'],
+  ['ClosureNote', 'Closure Note', 'text', false, null, 'lg:col-span-2'],
+  ['StatusNote', 'Status Note', 'text', false, null, 'lg:col-span-2'],
 ];
 export const LOOKUPS = ['HSE_WorkReference_ID', 'C_BPartner_ID', 'WorkSupervisor_ID', 'HSEOfficer_ID', 'Requester_ID', 'HSE_HIRA_ID'];
 export const AFTER_SUBMIT = ['IsWorkAreaChecked', 'ClosureNote'];

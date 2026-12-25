@@ -23,6 +23,7 @@
 .modal-card {
   position: relative;
   width: 400px;
+  max-width: calc(100vw - 32px);
   background: #f2f4f8; /* Diubah dari #2c3e50 ke Putih murni */
   border: 1px solid rgba(0, 0, 0, 0.08); /* Border digelapkan sedikit agar kontras */
   border-radius: 14px;

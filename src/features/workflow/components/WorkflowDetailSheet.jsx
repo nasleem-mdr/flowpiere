@@ -13,7 +13,7 @@ function formatWhen(iso) {
   return Number.isNaN(d.getTime()) ? String(iso)
     : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
-export default function WorkflowDetailSheet({ activity, detail, loading, error, submitting, onClose, onAction, attachmentCount = 0, attachmentsLoading = false, onOpenAttachments }) {
+export default function WorkflowDetailSheet({ activity, detail, loading, error, submitting, onClose, onAction, attachmentCount = 0, attachmentsLoading = false, onOpenAttachments, onOpenDocument }) {
   const [showHistory, setShowHistory] = useState(false);
   // Mirror klik line-item di form ZK → popup riwayat transaksi produk
   // (WFHistoryPopupHandler). Terbuka sebagai modal, bukan popup anchor.
@@ -126,6 +126,11 @@ export default function WorkflowDetailSheet({ activity, detail, loading, error, 
         {actions.includes('forward') && (
           <button type="button" className="wf-btn wf-btn--ghost" disabled={submitting} onClick={() => onAction('forward')}>
             ↪ Forward
+          </button>
+        )}
+        {activity.record_id && (
+          <button type="button" className="wf-btn wf-btn--ghost" onClick={() => onOpenDocument(tableLabel)}>
+            📄 Buka Dokumen
           </button>
         )}
         <button

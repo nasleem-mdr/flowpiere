@@ -5,7 +5,7 @@ const option = (r) => [r.id, [r.DocumentNo, r.Name || r.Description].filter(Bool
 const ACTIVE = '$filter=IsActive eq true';
 
 export default function usePermitOptions(id, onError) {
-  const [options, setOptions] = useState({ types: Object.entries(PERMIT_TYPES), users: [], partners: [], refs: [], hiras: [], permits: [], templates: [] });
+  const [options, setOptions] = useState({ types: Object.entries(PERMIT_TYPES), users: [], partners: [], refs: [], hiras: [], permits: [], templates: [], equipment: [] });
 
   useEffect(() => {
     Promise.all([
@@ -15,8 +15,9 @@ export default function usePermitOptions(id, onError) {
       fetchAll('hse_hira', "$filter=HSEStatus eq 'AP'"),
       fetchAll('hse_permit', '$orderby=Created desc'),
       fetchAll('hse_personneltemplate', `${ACTIVE}&$orderby=Name`),
-    ]).then(([u, b, w, h, p, templates]) => setOptions((o) => ({
-      ...o, users: u.map(option), partners: b.map(option), refs: w.map(option), hiras: h.map(option), permits: p.map(option), templates,
+      fetchAll('hse_equipment', `${ACTIVE}&$orderby=Value`),
+    ]).then(([u, b, w, h, p, templates, equipment]) => setOptions((o) => ({
+      ...o, users: u.map(option), partners: b.map(option), refs: w.map(option), hiras: h.map(option), permits: p.map(option), templates, equipment,
     }))).catch(onError);
   }, [id, onError]);
 

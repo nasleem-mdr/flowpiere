@@ -81,7 +81,37 @@ export default function usePermitDocument() {
     } finally { setBusy(false); }
   }
 
+  // Aksi setelah approval: simpan dulu isian closure & monitoring, baru ubah status
+  async function act(work, success) {
+    setBusy(true); setMessage(null);
+    let saved = false;
+    try {
+      await persist();
+      saved = true;
+      await work();
+      setMessage({ text: success });
+      await load();
+    } catch (e) {
+      fail(e);
+      // Bila simpan awal gagal, jangan timpa isian user
+      if (saved) await load().catch(() => {});
+    } finally { setBusy(false); }
+  }
+
+  const changeStatus = (to, note) => act(
+    () => save('hse_permit', doc.id, { HSEStatus: to, StatusNote: note || null }),
+    'Status permit diubah.',
+  );
+
+  // Server hanya menerima Close dari Closure Review
+  const closePermit = () => act(async () => {
+    if (status !== 'CR') await save('hse_permit', doc.id, { HSEStatus: 'CR' });
+    await save('hse_permit', doc.id, { 'doc-action': 'CL' });
+  }, 'Permit ditutup.');
+
+  const showError = (text) => setMessage({ error: true, text });
+
   const openDoc = (value) => { setMessage(null); navigate(value ? `/permit/${value}` : '/permit'); };
 
-  return { id, doc, header, options, busy, message, status, headerOpen, closureOpen, rows, change, openDoc, run, patchRow, addRow, dropRow };
+  return { id, doc, header, options, busy, message, status, headerOpen, closureOpen, rows, change, openDoc, run, changeStatus, closePermit, showError, patchRow, addRow, dropRow };
 }

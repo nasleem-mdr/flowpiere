@@ -5,6 +5,9 @@ import usePermitDocument from '../shared/hooks/usePermitDocument';
 import useFillHeight from '../shared/hooks/useFillHeight';
 import PermitHeaderForm, { fieldCls, fieldStyle } from '../shared/components/PermitHeaderForm';
 import PermitDetail from '../shared/components/PermitDetail';
+import ConfirmModal from '../shared/components/ConfirmModal';
+import StatusActionModal from '../shared/components/StatusActionModal';
+import usePermitStatusActions from '../shared/hooks/usePermitStatusActions';
 import '@/css/PermitContainer.css';
 
 const actionCls = 'min-w-32 text-sm uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
@@ -14,6 +17,8 @@ const actionStyle = { padding: '10px 24px', background: '#171717', color: '#ffff
 export default function PermitPage() {
   const form = usePermitDocument();
   const { id, doc, options, busy, message, status, headerOpen, closureOpen, openDoc, run } = form;
+  const actions = usePermitStatusActions(form);
+  const monitorDirty = form.rows.monitor.some((r) => r.dirty);
   const [pageRef, height] = useFillHeight();
   return (
     <div ref={pageRef} className="permit-page bg-slate-50 text-neutral-900" style={{ height, overflowY: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
@@ -25,13 +30,30 @@ export default function PermitPage() {
             <option value="">Permit baru</option>
             {options.permits.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <button type="button" className={actionCls} style={actionStyle} disabled={busy || (!!doc && !closureOpen)} onClick={() => run(false)}>Simpan</button>
-          <button type="button" className={actionCls} style={actionStyle} disabled={busy || !doc || !headerOpen} onClick={() => run(true)}>Ajukan</button>
+          {actions.isApproved ? (
+            <>
+              <button type="button" className={actionCls} style={actionStyle} disabled={busy || !actions.canChange} onClick={actions.askChange}>Ubah</button>
+              <button type="button" className={actionCls} style={actionStyle} disabled={busy} onClick={actions.askClose}>Close</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className={actionCls} style={actionStyle} disabled={busy || (!!doc && !closureOpen)} onClick={() => run(false)}>Simpan</button>
+              <button type="button" className={actionCls} style={actionStyle} disabled={busy || !doc || !headerOpen} onClick={() => run(true)}>Ajukan</button>
+            </>
+          )}
         </div>
         {message && <div role="alert" className={`rounded-lg text-sm ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`} style={{ margin: '16px 24px 0', padding: 12 }}>{message.text}</div>}
         <PermitHeaderForm {...form} />
         <PermitDetail {...form} />
+        {/* Tombol Simpan diganti Ubah/Close: monitoring tetap butuh cara menyimpan */}
+        {actions.isApproved && monitorDirty && (
+          <div className="flex justify-end" style={{ padding: '0 clamp(16px, 4vw, 56px) 24px' }}>
+            <button type="button" className={actionCls} style={actionStyle} disabled={busy} onClick={() => run(false)}>Simpan monitoring</button>
+          </div>
+        )}
       </div>
+      {actions.choose && <StatusActionModal {...actions.choose} />}
+      <ConfirmModal {...actions.confirm} />
     </div>
   );
 }
