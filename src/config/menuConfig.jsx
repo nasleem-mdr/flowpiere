@@ -1,3 +1,4 @@
+import { TbClipboardList, TbEye, TbAlertTriangle } from 'react-icons/tb';
 import { 
     HomeIcon, 
     ImportIcon, 
@@ -55,6 +56,9 @@ export const menuSections = [
             { key: 'vendorInvoice',   windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice',  icon: <VendorIcon /> },
             { key: 'paymentVendor',   windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',  icon: <MdOutlinePayments size={24} /> },
             { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand /> },
+            { key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList /> },
+            { key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye /> },
+            { key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle /> },
         ]
     },
     {
@@ -62,6 +66,9 @@ export const menuSections = [
         sectionLabel: 'HSE',
         defaultCollapsed: true,
         items: [
+            { key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList /> },
+            { key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye /> },
+            { key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle /> },
             { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand /> },
         ]
     },

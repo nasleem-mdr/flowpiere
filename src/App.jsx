@@ -56,6 +56,7 @@ import PaymentVendorContainer  from '@/features/banking/payment/pages/PaymentVen
 import PaymentVendorList  from '@/features/banking/payment/pages/PaymentVendorList';
 
 import PermitContainer from '@/features/hse/permit/pages/PermitContainer';
+import HseDocContainer from '@/features/hse/shared/HseDocContainer';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -237,6 +238,9 @@ function AppContent() {
                           <GoodsReceiptContainer />
                         </ProtectedRoute>
                       } />
+                      {[['workReference', 'hseWorkReference', '/hse/work-reference'], ['seo', 'hseSeo', '/hse/seo'], ['hira', 'hseHira', '/hse/hira']].flatMap(([kind, windowKey, base]) => [base, `${base}/:id`].map((path) => (
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><HseDocContainer key={kind} kind={kind} /></ProtectedRoute>} />
+                      )))}
                       {['/permit', '/permit/:id'].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitContainer /></ProtectedRoute>} />
                       ))}
