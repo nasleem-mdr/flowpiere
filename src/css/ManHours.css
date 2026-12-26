@@ -1,0 +1,61 @@
+.mh-page { display: flex; flex-direction: column; gap: 0; min-height: 560px; box-sizing: border-box; overflow-y: auto; background: #f9f9f9; color: #1a1a1a; }
+.mh-page > * { flex-shrink: 0; }
+.mh-top { display: flex; flex-direction: column; padding: 10px 24px 6px; border-bottom: 1px solid #0ff; }
+.mh-top .mh-btn { align-self: flex-end; }
+.mh-top h1 { margin: 0; font-size: 18px; text-transform: uppercase; color: inherit; }
+.mh-page > [role="alert"], .mh-page > .mh-ok { margin: 8px 24px 0; }
+
+.mh-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 88px; padding: 10px 24px 12px; border-bottom: 1px solid #0ff; }
+.mh-add-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; align-content: start; }
+.mh-wide { grid-column: 1 / -1; }
+.mh-add-hours { display: flex; flex-direction: column; gap: 8px; }
+.mh-page .mh-add-hours label { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 10px; align-items: center; text-align: right; }
+.mh-add-hours hr { width: calc(100% - 150px); align-self: flex-end; margin: 0; border: 0; border-top: 3px double #0ff; }
+.mh-add-hours .mh-btn { align-self: flex-end; min-width: 128px; }
+
+.mh-page label, .mh-modal label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
+.mh-page input, .mh-page select, .mh-page textarea, .mh-modal input, .mh-modal select { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #0ff; border-radius: 0; background: #fff; color: #0f172a; font: inherit; font-size: 16px; }
+.mh-page textarea { padding: 8px 10px; resize: none; }
+.mh-page input:read-only, .mh-page input:disabled { background: #ececec; }
+.mh-page :focus-visible, .mh-modal :focus-visible { outline: 2px solid #0e7490; outline-offset: 1px; }
+
+.mh-btn { min-height: 34px; padding: 0 12px; border: 1px solid #0ff; border-radius: 2px; background: #0ff; color: #1a1a1a; text-transform: uppercase; font-size: 13px; cursor: pointer; }
+.mh-btn.is-plain { background: #fff; }
+.mh-btn.is-dark { border-color: #1a1a1a; background: #1a1a1a; color: #fff; }
+.mh-btn:disabled { opacity: .4; cursor: default; }
+
+.mh-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 24px; border-bottom: 1px solid #0ff; }
+.mh-page .mh-toolbar label { flex-direction: row; align-items: center; gap: 6px; }
+.mh-toolbar p { margin: 0 0 0 auto; font-size: 13px; }
+
+.mh-cols, .mh-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr) 150px; column-gap: 3px; padding: 0 24px; }
+.mh-cols { padding-top: 6px; padding-bottom: 6px; border-bottom: 1px dashed #0ff; font-size: 13px; overflow-y: hidden; scrollbar-gutter: stable; }
+.mh-list { flex: 1 1 0; min-height: 200px; overflow-y: auto; scrollbar-gutter: stable; }
+.mh-page > .mh-list { flex-shrink: 1; }
+.mh-row { padding-top: 8px; row-gap: 2px; }
+.mh-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin: 0; color: #0e7490; font-size: 11px; }
+.mh-meta span + span::before { content: "|"; padding: 0 5px; }
+.mh-total { grid-column: span 4; }
+.mh-row label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mh-actions { display: flex; gap: 4px; }
+.mh-actions .mh-btn { flex: 1; padding: 0 6px; }
+
+.modal-card.mh-modal { width: 480px; max-height: 90vh; overflow-y: auto; box-sizing: border-box; padding: 24px; color: #1a1a1a; }
+.mh-modal h2 { margin: 0 0 4px; font-size: 18px; color: inherit; }
+.mh-modal p { margin: 0 0 8px; font-size: 13px; }
+.mh-modal ul { margin: 0 0 12px; padding-left: 18px; font-size: 13px; }
+.mh-modal form { display: grid; gap: 10px; }
+.mh-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.mh-ok { margin: 0; padding: 10px 14px; border-radius: 8px; background: #ecfdf5; color: #047857; }
+
+@media (max-width: 760px) {
+  .mh-add { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mh-page .mh-add-hours label { grid-template-columns: 120px minmax(0, 1fr); }
+  .mh-add-hours hr { width: calc(100% - 130px); }
+  .mh-toolbar p { margin-left: 0; }
+  .mh-cols { display: none; }
+  .mh-page > .mh-list { flex: none; max-height: 70vh; }
+  .mh-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 12px; border-bottom: 1px dashed #0ff; }
+  .mh-row label > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .mh-total, .mh-desc, .mh-actions { grid-column: 1 / -1; }
+}

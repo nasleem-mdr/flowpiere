@@ -59,6 +59,8 @@ import PermitPage from '@/features/hse/pages/PermitPage';
 import WorkReferencePage from '@/features/hse/pages/WorkReferencePage';
 import SeoPage from '@/features/hse/pages/SeoPage';
 import HiraPage from '@/features/hse/pages/HiraPage';
+import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
+import ManHoursPage from '@/features/hse/pages/ManHoursPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -243,6 +245,8 @@ function AppContent() {
                       {[['hseWorkReference', '/hse/work-reference', WorkReferencePage], ['hseSeo', '/hse/seo', SeoPage], ['hseHira', '/hse/hira', HiraPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
+                      <Route path="/hse/dashboard" element={<ProtectedRoute windowKey="hseDashboard"><HseDashboardPage /></ProtectedRoute>} />
+                      <Route path="/hse/man-hours" element={<ProtectedRoute windowKey="hseManHours"><ManHoursPage /></ProtectedRoute>} />
                       {['/permit', '/permit/:id'].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitPage /></ProtectedRoute>} />
                       ))}

@@ -41,6 +41,8 @@ export const WINDOW_ACCESS_MAP = {
   // ===== List / Report =====
   salesOrderDetailReport:  143,
   permitToWork:            null,
+  hseDashboard:            null,
+  hseManHours:             null,
   hseWorkReference:        null,
   hseSeo:                  null,
   hseHira:                 null,
