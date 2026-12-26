@@ -23,7 +23,8 @@ const formCls = [
   '[&_input]:!px-3 [&_select]:!px-3 [&_textarea]:!px-3',
   '[&_input]:!py-2 [&_select]:!py-2 [&_textarea]:!py-2',
   '[&_input]:border-cyan-300 [&_select]:border-cyan-300 [&_textarea]:border-cyan-300',
-  '[&_input]:bg-neutral-100 [&_select]:bg-neutral-100 [&_textarea]:bg-neutral-100',
+  '[&_input]:!bg-white [&_select]:!bg-white [&_textarea]:!bg-white',
+  '[&_input:disabled]:!bg-neutral-200 [&_select:disabled]:!bg-neutral-200 [&_textarea:disabled]:!bg-neutral-200',
   '[&_textarea]:min-h-24 [&_textarea]:w-full',
 ].join(' ');
 
@@ -45,7 +46,7 @@ function useFillHeight() {
 
 export default function HiraPage() {
   const form = useHseDocument('hira');
-  const { title, fields, id, doc, header, options, busy, open, linesOpen, message, change, openDoc, run } = form;
+  const { title, fields, id, doc, header, options, busy, open, linesOpen, approved, message, change, openDoc, run } = form;
   const confirm = useConfirmAction(form);
   const [pageRef, pageHeight] = useFillHeight();
   return (
@@ -70,8 +71,17 @@ export default function HiraPage() {
               {(options.docs || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
             <div className="w-full sm:w-auto" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-              <button type="button" className={actionCls} style={buttonStyle} disabled={busy || !(open || linesOpen)} onClick={() => run(false)}>Simpan</button>
-              <button type="button" className={actionCls} style={buttonStyle} disabled={busy || !doc || !open} onClick={confirm.askSubmit}>Ajukan</button>
+              {approved ? (
+                <>
+                  <button type="button" className={actionCls} style={buttonStyle} disabled={busy} onClick={confirm.askRevise}>Revisi</button>
+                  <button type="button" className={actionCls} style={buttonStyle} disabled={busy} onClick={confirm.askClose}>Tutup</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className={actionCls} style={buttonStyle} disabled={busy || !(open || linesOpen)} onClick={() => run(false)}>Simpan</button>
+                  <button type="button" className={actionCls} style={buttonStyle} disabled={busy || !doc || !open} onClick={confirm.askSubmit}>Ajukan</button>
+                </>
+              )}
             </div>
           </div>
 

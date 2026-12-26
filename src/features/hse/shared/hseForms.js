@@ -44,7 +44,7 @@ export const FORMS = {
     fields: [
       ['DateDoc', 'Tanggal dokumen', 'date', true], ['Name', 'Nama', 'text', true],
       ['HSE_WorkReference_ID', 'Work reference', 'ref', false, 'refs'], ['Owner_ID', 'Owner', 'ref', false, 'users'],
-      ['WorkLocation', 'Lokasi kerja', 'text'], ['Activity', 'Aktivitas', 'text'],
+      ['WorkLocation', 'Lokasi kerja', 'text'], ['Activity', 'Aktivitas', 'text'], ['StatusNote', 'Catatan Status', 'text'],
     ],
     lines: {
       table: 'hse_hiraline', parent: 'HSE_HIRA_ID',

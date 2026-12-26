@@ -12,7 +12,8 @@ const gridCls = [
   '[&_input]:!px-3 [&_select]:!px-3 [&_textarea]:!px-3',
   '[&_input]:!py-2 [&_select]:!py-2 [&_textarea]:!py-2',
   '[&_input]:border-cyan-300 [&_select]:border-cyan-300 [&_textarea]:border-cyan-300',
-  '[&_input]:bg-neutral-100 [&_select]:bg-neutral-100 [&_textarea]:bg-neutral-100',
+  '[&_input]:!bg-white [&_select]:!bg-white [&_textarea]:!bg-white',
+  '[&_input:disabled]:!bg-neutral-200 [&_select:disabled]:!bg-neutral-200 [&_textarea:disabled]:!bg-neutral-200',
 ].join(' ');
 
 export default function HiraLines({ form }) {

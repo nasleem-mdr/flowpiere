@@ -135,8 +135,27 @@ export default function useHseDocument(kind) {
 
   // Work Reference yang sudah Approved hanya bisa ditutup (DocAction CL di org.nsoft.hse)
   const hseStatus = fkId(doc?.HSEStatus);
-  const approved = kind === 'workReference' && hseStatus === 'AP';
+  const approved = (kind === 'workReference' || kind === 'hira') && hseStatus === 'AP';
   const closed = kind === 'workReference' && hseStatus === 'CL';
+
+  // Proses HSE_ReviseHIRA menyalin header dan detail menjadi Draft baru
+  async function reviseDoc() {
+    setBusy(true); setMessage(null);
+    try {
+      const result = await idempiereApi('/processes/hse_revisehira', {
+        method: 'POST',
+        body: JSON.stringify({ 'record-id': doc.id, 'model-name': table }),
+      });
+      if (result?.isError) throw new Error(result.summary || 'Revisi gagal dibuat');
+      const [revision] = await fetchAll(table, `$filter=PreviousHIRA_ID eq ${doc.id} and IsActive eq true`);
+      setMessage({ text: result?.summary || 'Revisi dibuat.' });
+      if (revision) navigate(`${path}/${revision.id}`);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function closeDoc() {
     setBusy(true); setMessage(null);
@@ -154,5 +173,5 @@ export default function useHseDocument(kind) {
   const openDoc = (value) => { setMessage(null); navigate(value ? `${path}/${value}` : path); };
 
   return { title, fields, lines, id, doc, header, rows, options, labels, source, busy, filling, message,
-    open, linesOpen, approved, closed, change, editRow, addRow, dropRow, openDoc, run, closeDoc };
+    open, linesOpen, approved, closed, change, editRow, addRow, dropRow, openDoc, run, closeDoc, reviseDoc };
 }
