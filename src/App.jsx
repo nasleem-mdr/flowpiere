@@ -61,6 +61,7 @@ import SeoPage from '@/features/hse/pages/SeoPage';
 import HiraPage from '@/features/hse/pages/HiraPage';
 import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
 import ManHoursPage from '@/features/hse/pages/ManHoursPage';
+import RiskSetupPage from '@/features/hse/pages/RiskSetupPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -247,6 +248,7 @@ function AppContent() {
                         <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
                       <Route path="/hse/dashboard" element={<ProtectedRoute windowKey="hseDashboard"><HseDashboardPage /></ProtectedRoute>} />
+                      <Route path="/hse/risk-setup" element={<ProtectedRoute windowKey="hseRiskSetup"><RiskSetupPage /></ProtectedRoute>} />
                       <Route path="/hse/man-hours" element={<ProtectedRoute windowKey="hseManHours"><ManHoursPage /></ProtectedRoute>} />
                       {['/permit', '/permit/:id'].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitPage /></ProtectedRoute>} />

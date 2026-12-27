@@ -1,0 +1,5 @@
+.rs-matrix th, .rs-matrix td { padding: 6px; border: 1px solid #fff; text-align: center; }
+.rs-page .rs-matrix .is-L { background: #bbf7d0; }
+.rs-page .rs-matrix .is-M { background: #fef08a; }
+.rs-page .rs-matrix .is-H { background: #fdba74; }
+.rs-page .rs-matrix .is-E { background: #fca5a5; }
