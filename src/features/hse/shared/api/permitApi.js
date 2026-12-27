@@ -4,7 +4,7 @@ export const PERMIT_TYPES = { HW: 'Hot Work', CW: 'Cold Work', WH: 'Work at Heig
 export const STATUS = { DR: 'Draft', SB: 'Menunggu Review HSE', RV: 'Menunggu Authorized Person', AC: 'Active', SP: 'Suspended', EX: 'Expired', CR: 'Closure Review', CL: 'Closed' };
 export const TABS = {
   equipment: { table: 'hse_permitequipment', label: 'Equipment', open: ['DR', 'SB'], order: 'SeqNo',
-    cols: [['SeqNo', 'No', 'number'], ['HSE_Equipment_ID', 'Unit alat', 'equipment'], ['Name', 'Jenis / nama alat', 'text'], ['IsCertificateRequired', 'Wajib sertifikat', 'check'], ['CertificateNo', 'No. sertifikat', 'text'], ['CertificateExpiry', 'Berlaku sampai', 'date'], ['IsCertified', 'Bersertifikat', 'check']] },
+    cols: [['SeqNo', 'No', 'number'], ['HSE_EquipmentTemplate_ID', 'Kategori', 'category'], ['HSE_Equipment_ID', 'Unit alat', 'equipment'], ['Name', 'Jenis / nama alat', 'text'], ['IsCertificateRequired', 'Wajib sertifikat', 'check'], ['CertificateNo', 'No. sertifikat', 'text'], ['CertificateExpiry', 'Berlaku sampai', 'date'], ['IsCertified', 'Bersertifikat', 'check']] },
   checklist: { table: 'hse_permitline', label: 'Checklist', open: ['DR', 'SB'], order: 'SeqNo',
     cols: [['SeqNo', 'No', 'number'], ['Name', 'Item keselamatan', 'text'], ['IsMandatory', 'Wajib', 'check'], ['IsChecked', 'Sudah dicek', 'check'], ['Note', 'Catatan', 'text']] },
   monitor: { table: 'hse_permitmonitor', label: 'Monitor', open: ['AC', 'SP', 'EX', 'CR'], order: 'DateTrx', noDelete: true,
@@ -23,7 +23,7 @@ export async function fetchAll(table, query) {
 // Waktu dikirim apa adanya (jam dinding), 'Z' hanya format bxservice
 export const toApi = (v, type) => !v ? null : type === 'date' ? `${v}T00:00:00Z` : type === 'datetime-local' ? `${v}:00Z` : v;
 export const fromApi = (v, type) => type === 'check' ? v === true || v === 'Y'
-  : type === 'equipment' ? fkId(v) ?? ''
+  : type === 'equipment' || type === 'category' ? fkId(v) ?? ''
   : type === 'date' ? (v || '').slice(0, 10) : type === 'datetime-local' ? (v || '').slice(0, 16) : (v ?? '');
 export const save = (table, id, body) => idempiereApi(`/models/${table}${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
 export const remove = (table, id) => idempiereApi(`/models/${table}/${id}`, { method: 'DELETE' });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { idempiereApi } from '@/api/idempiereApi';
 import { fetchAll, fromApi, save, toApi } from '../api/permitApi';
 
 const NUMBERS = ['Headcount', 'HoursPerPerson', 'OvertimeHours', 'AbsentHours', 'ManHours'];
@@ -64,8 +65,9 @@ export default function useManHours(month) {
     setBusy(true);
     setMessage(null);
     try {
-      await work();
-      setMessage({ text: success });
+      const result = await work();
+      // Proses iDempiere mengembalikan ringkasannya sendiri sebagai teks
+      setMessage({ text: typeof result === 'string' ? result : success });
       return true;
     } catch (e) {
       setMessage({ error: true, text: e.message });
@@ -80,8 +82,8 @@ export default function useManHours(month) {
   const forget = (id) => setDrafts(({ [id]: _, ...rest }) => rest);
   const merged = (row) => ({ ...row, ...drafts[row.id] });
 
-  const saveRow = (row, review) => run(async () => {
-    await save('hse_manhours', row.id, { ...body(merged(row)), ...(review !== undefined && { IsReviewed: review }) });
+  const saveRow = (row, review, changes) => run(async () => {
+    await save('hse_manhours', row.id, { ...body({ ...merged(row), ...changes }), ...(review !== undefined && { IsReviewed: review }) });
     forget(row.id);
   }, review ? 'Disimpan dan ditandai sudah direview.' : 'Tersimpan.');
 
@@ -111,5 +113,15 @@ export default function useManHours(month) {
       'Angka standar tersimpan.');
   };
 
-  return { rows, standards, orgs, drafts, busy, message, merged, edit, saveRow, reviewAll, addRow, saveStandard };
+  // Menjalankan proses HSE_GenerateManHours di org.nsoft.hse
+  const generate = (dateFrom, dateTo) => run(async () => {
+    const result = await idempiereApi('/processes/hse_generatemanhours', {
+      method: 'POST',
+      body: JSON.stringify({ DateFrom: dateFrom, DateTo: dateTo }),
+    });
+    if (result?.isError) throw new Error(result.summary || 'Man Hours gagal dibuat.');
+    return result?.summary;
+  }, 'Man Hours dibuat.');
+
+  return { rows, standards, orgs, drafts, busy, message, merged, edit, saveRow, reviewAll, addRow, saveStandard, generate };
 }

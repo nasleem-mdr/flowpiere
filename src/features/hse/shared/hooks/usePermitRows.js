@@ -32,6 +32,7 @@ function personnelBody(row) {
 const tabBody = (cols, row) => Object.fromEntries(cols.flatMap(([f, , t]) => {
   // Lookup: kirim id bila dipilih, -1 untuk melepas unit, lewati bila memang kosong
   if (t === 'equipment') return row[f] ? [[f, Number(row[f])]] : row.hadUnit ? [[f, -1]] : [];
+  if (t === 'category') return row[f] ? [[f, Number(row[f])]] : row.hadCategory ? [[f, -1]] : [];
   return [[f, t === 'check' ? !!row[f] : t === 'number' ? Number(row[f]) : toApi(row[f], t)]];
 }));
 
@@ -45,7 +46,7 @@ export default function usePermitRows() {
     const keys = Object.keys(TABS);
     const [personnel, ...others] = await Promise.all([getPersonnel(permitId), ...keys.map((k) => getRows(k, permitId))]);
     const tabs = Object.fromEntries(keys.map((k, i) => [k, others[i]]));
-    tabs.equipment = tabs.equipment.map((r) => ({ ...r, hadUnit: !!r.HSE_Equipment_ID }));
+    tabs.equipment = tabs.equipment.map((r) => ({ ...r, hadUnit: !!r.HSE_Equipment_ID, hadCategory: !!r.HSE_EquipmentTemplate_ID }));
     setRows({ personnel, ...tabs });
   }, []);
 
