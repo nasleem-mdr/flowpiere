@@ -70,6 +70,7 @@ import DashboardStats from "@/features/dashboard/pages/DashboardStats";
 
 import { Header, Sidebar } from "@/shared/components/setup"; 
 
+import TabbedPages from '@/shared/components/tabs/TabbedPages';
 import '@/css/AppLayout.css'; 
 import InventoryStockReport from "@/features/material/inventory/pages/InventoryStockReport";
 import WorkflowApprovalContainer from "@/features/workflow/pages/WorkflowApprovalContainer";
@@ -146,7 +147,7 @@ function AppContent() {
                   />
 
                   <main className="content">
-                    <Routes>
+                    <TabbedPages key={`${session.roleId}-${session.orgId}`}>
                       <Route path="/" element={<Navigate to="/dashboard-stats" replace />} />
                       <Route path="/dashboard-stats" element={<DashboardStats session={session} />} />
                       <Route path="/dashboard" element={<Dashboard session={session} />} />
@@ -404,7 +405,7 @@ function AppContent() {
                           <SalesOrderDetailReport />
                         </ProtectedRoute>
                       } />
-                    </Routes>
+                    </TabbedPages>
                   </main>
                 </div>
               </div>
