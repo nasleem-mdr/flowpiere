@@ -61,3 +61,23 @@
   .mh-row label > span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .mh-total, .mh-desc, .mh-actions { grid-column: 1 / -1; }
 }
+
+/* Tab menu utama Man Hours */
+.mh-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 24px 0; border-bottom: 1px solid #0ff; background: #f9f9f9; }
+.mh-tabs svg { width: 40px; margin: 0 12px 6px 0; }
+.mh-tabs button { padding: 10px 20px; border: 1px solid transparent; border-bottom: 0; background: none; color: #1a1a1a; text-transform: uppercase; font-size: 13px; cursor: pointer; }
+.mh-tabs button[aria-selected="true"] { border-color: #0ff; background: #fff; font-weight: 600; }
+.mh-page > .mh-tpl, .mh-page > .hsed-empty { padding: 12px 24px; }
+.mh-tpl h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; }
+.mh-tpl-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; align-items: end; margin-bottom: 12px; }
+.mh-page .mh-tpl-form .mh-check { flex-direction: row; align-items: center; min-height: 34px; }
+.mh-page .mh-tpl-form .mh-check input { width: 18px; min-height: 18px; }
+.mh-tpl-actions { display: flex; gap: 8px; }
+.mh-tpl-table { overflow-x: auto; }
+.mh-tpl table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mh-tpl th, .mh-tpl td { padding: 6px 8px; border-bottom: 1px solid #a5f3fc; text-align: left; }
+.mh-tpl tr.is-selected { background: #cffafe; }
+
+.mh-page .mh-top { flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.mh-title h1 { margin: 0; font-size: 20px; }
+.mh-title p { margin: 0; font-size: 17px; }

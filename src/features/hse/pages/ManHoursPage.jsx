@@ -7,6 +7,8 @@ import ManHoursGenerateModal from '../shared/components/ManHoursGenerateModal';
 import ManHoursReviewConfirmModal from '../shared/components/ManHoursReviewConfirmModal';
 import ManHoursStandardModal from '../shared/components/ManHoursStandardModal';
 import useManHours, { totalHours } from '../shared/hooks/useManHours';
+import EquipmentTemplateTab from '../shared/components/EquipmentTemplateTab';
+import PersonnelTemplateTab from '../shared/components/PersonnelTemplateTab';
 import useFillHeight from '../shared/hooks/useFillHeight';
 import { num, today, toDisplayDate } from '../shared/utils/manHoursFormat';
 
@@ -44,7 +46,7 @@ function AddForm({ orgs, busy, onAdd }) {
   );
 }
 
-export default function ManHoursPage() {
+function ManualManHours() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [org, setOrg] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -61,11 +63,14 @@ export default function ManHoursPage() {
   return (
     <div className="hsed mh-page" ref={pageRef} style={{ height }}>
       <header className="mh-top">
+        <div className="mh-title">
+          <h1>Man Hours</h1>
+          <p>Input Manual Man hours</p>
+        </div>
         <div className="mh-top-actions">
           <button type="button" className="mh-btn" onClick={() => setGenerating(true)}>Generate Daily Man Hours</button>
           <button type="button" className="mh-btn is-dark" onClick={() => setSetup(true)}>Setup Standar</button>
         </div>
-        <h1>Manual</h1>
       </header>
 
       {data.message && <p role="alert" className={data.message.error ? 'hsed-alert' : 'mh-ok'}>{data.message.text}</p>}
@@ -137,6 +142,29 @@ export default function ManHoursPage() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => { setConfirming(false); data.reviewAll(pending); }}
       />
+    </div>
+  );
+}
+
+const TABS = [['manual', 'Manual Man Hours'], ['equipment', 'Equipment Template'], ['personnel', 'Personnel Template']];
+
+export default function ManHoursPage() {
+  const [tab, setTab] = useState('manual');
+  return (
+    <div style={{ height: '100%', overflowY: 'auto' }}>
+      <nav className="mh-tabs" role="tablist">
+        <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#e3b505" strokeWidth="2.5" strokeLinejoin="round">
+          <path d="M8 24c0-22 32-22 32 0M5 24h38v5H5zM19 9v11M29 9v11M7 35h34c0 12-14 10-17 4-3 6-17 8-17-4z" />
+        </svg>
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </nav>
+      {/* Tab manual tetap terpasang agar isian yang belum disimpan tidak hilang */}
+      <div hidden={tab !== 'manual'}><ManualManHours /></div>
+      {tab !== 'manual' && (
+        tab === 'equipment' ? <EquipmentTemplateTab /> : <PersonnelTemplateTab />
+      )}
     </div>
   );
 }
