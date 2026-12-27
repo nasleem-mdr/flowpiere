@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { TABS, fetchAll, toApi, save, remove, getRows, fkId } from '../api/permitApi';
+import { TABS, fetchAll, toApi, fromApi, save, remove, getRows, fkId } from '../api/permitApi';
 import { DETAIL_TABS } from '../utils/permitFields';
 
 const emptyRows = () => Object.fromEntries(Object.keys(DETAIL_TABS).map((k) => [k, []]));
@@ -11,6 +11,7 @@ async function getPersonnel(permitId) {
     const template = fkId(r.HSE_PersonnelTemplate_ID) ?? '';
     return {
       id: r.id, key: r.id, SeqNo: r.SeqNo, HSE_PersonnelTemplate_ID: template, hadTemplate: !!template, hadUser: fkId(r.AD_User_ID) != null,
+      HSE_PersonnelDetail_ID: fkId(r.HSE_PersonnelDetail_ID) ?? '', CertificateExpiry: fromApi(r.CertificateExpiry, 'date'),
       Name: r.Name ?? '', PersonnelRole: r.PersonnelRole ?? '', CertificateNo: r.CertificateNo ?? '',
     };
   });
@@ -21,9 +22,14 @@ function personnelBody(row) {
   for (const f of ['Name', 'PersonnelRole', 'CertificateNo']) body[f] = toApi(row[f], 'text');
   if (row.HSE_PersonnelTemplate_ID) {
     body.HSE_PersonnelTemplate_ID = Number(row.HSE_PersonnelTemplate_ID); // server menyalin data dari master
-  } else if (row.hadTemplate) {
+    // Kosong = server memakai satu-satunya sertifikat aktif, atau meminta dipilih bila lebih dari satu
+    if (row.HSE_PersonnelDetail_ID) body.HSE_PersonnelDetail_ID = Number(row.HSE_PersonnelDetail_ID);
+  } else {
+    body.CertificateExpiry = toApi(row.CertificateExpiry, 'date');
+  }
+  if (!row.HSE_PersonnelTemplate_ID && row.hadTemplate) {
     // Pindah ke isian manual: kosongkan data turunan master (-1 untuk lookup)
-    Object.assign(body, { HSE_PersonnelTemplate_ID: -1, CertificateName: null, CompanyName: null, CertificateExpiry: null });
+    Object.assign(body, { HSE_PersonnelTemplate_ID: -1, HSE_PersonnelDetail_ID: -1, CertificateName: null, CompanyName: null });
     if (row.hadUser) body.AD_User_ID = -1;
   }
   return body;
@@ -55,7 +61,7 @@ export default function usePermitRows() {
   const addRow = (tab) => setRows((s) => {
     const SeqNo = Math.max(0, ...s[tab].map((r) => Number(r.SeqNo))) + 10;
     const blank = tab === 'monitor' ? { DateTrx: `${today()}T${new Date().toTimeString().slice(0, 5)}`, Note: '' }
-      : tab === 'personnel' ? { SeqNo, HSE_PersonnelTemplate_ID: '', Name: '', PersonnelRole: '', CertificateNo: '' }
+      : tab === 'personnel' ? { SeqNo, HSE_PersonnelTemplate_ID: '', HSE_PersonnelDetail_ID: '', CertificateExpiry: '', Name: '', PersonnelRole: '', CertificateNo: '' }
         : { SeqNo, Name: '' };
     return { ...s, [tab]: [...s[tab], { key: `new-${Date.now()}`, dirty: true, ...blank }] };
   });

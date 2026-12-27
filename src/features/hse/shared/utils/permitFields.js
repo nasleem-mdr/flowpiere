@@ -22,8 +22,8 @@ export const AFTER_SUBMIT = ['IsWorkAreaChecked', 'ClosureNote'];
 export const DETAIL_TABS = {
   personnel: {
     label: 'Personil', table: 'hse_permitpersonnel', open: ['DR', 'SB'],
-    cols: [['SeqNo', 'No', 'number'], ['HSE_PersonnelTemplate_ID', 'Personil', 'template'], ['Name', 'Nama', 'text'],
-      ['PersonnelRole', 'Peran', 'text'], ['CertificateNo', 'No Sertifikat', 'text']],
+    cols: [['SeqNo', 'No', 'number'], ['HSE_PersonnelTemplate_ID', 'Personil', 'template'], ['HSE_PersonnelDetail_ID', 'Sertifikat', 'certificate'], ['Name', 'Nama', 'text'],
+      ['PersonnelRole', 'Peran', 'text'], ['CertificateNo', 'No Sertifikat', 'text'], ['CertificateExpiry', 'Berlaku sampai', 'date']],
   },
   ...TABS,
 };

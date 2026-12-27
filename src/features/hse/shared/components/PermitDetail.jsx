@@ -15,16 +15,53 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
   const tabOpen = !!doc && open.includes(status);
   const mandatory = rows.checklist.filter((r) => r.IsMandatory);
 
-  // Pilih master: isi pratinjau seperti callout iDempiere; kosongkan: isian manual
+  const today = new Date().toLocaleDateString('en-CA');
+  const permitEnd = (header.EndTime || '').slice(0, 10);
+  // Sama dengan expiryWarning di MPermitPersonnel
+  const isExpired = (value) => {
+    const expiry = fromApi(value, 'date');
+    return !!expiry && expiry < (permitEnd || today);
+  };
+  const certificatesOf = (templateId) => options.certificates.filter((c) => String(fkId(c.HSE_PersonnelTemplate_ID)) === String(templateId));
+  const certificateValues = (c) => ({
+    HSE_PersonnelDetail_ID: c ? String(c.id) : '',
+    PersonnelRole: c?.PersonnelRole ?? '',
+    CertificateNo: c?.CertificateNo ?? '',
+    CertificateExpiry: fromApi(c?.CertificateExpiry, 'date'),
+  });
+
+  // Sama dengan PersonnelCallout: satu sertifikat aktif langsung terpilih
   const pickTemplate = (key, value) => {
     const t = options.templates.find((x) => String(x.id) === value);
-    patchRow(tab, key, {
-      HSE_PersonnelTemplate_ID: value,
-      ...Object.fromEntries(['Name', 'PersonnelRole', 'CertificateNo'].map((f) => [f, t?.[f] ?? ''])),
-    });
+    const list = t ? certificatesOf(value) : [];
+    patchRow('personnel', key, { HSE_PersonnelTemplate_ID: value, Name: t?.Name ?? '', ...certificateValues(list.length === 1 ? list[0] : null) });
   };
 
-  const today = new Date().toLocaleDateString('en-CA');
+  const certificateSelect = (row, props) => {
+    if (!row.HSE_PersonnelTemplate_ID) return <span className="text-neutral-500">Isian manual</span>;
+    const list = certificatesOf(row.HSE_PersonnelTemplate_ID);
+    const current = String(row.HSE_PersonnelDetail_ID ?? '');
+    const known = list.some((c) => String(c.id) === current);
+    return (
+      <select {...props} className={`${fieldCls} min-w-48`} disabled={!tabOpen || (!list.length && !current)}
+        onChange={(e) => patchRow('personnel', row.key, certificateValues(list.find((c) => String(c.id) === e.target.value)))}>
+        <option value="">{list.length ? 'Pilih sertifikat...' : 'Belum ada sertifikat'}</option>
+        {current && !known && <option value={current}>{row.CertificateNo || `#${current}`}</option>}
+        {list.map((c) => {
+          const used = String(c.id) !== current && rows.personnel.some((r) => r.key !== row.key && String(r.HSE_PersonnelDetail_ID) === String(c.id));
+          const expired = isExpired(c.CertificateExpiry);
+          const blocked = expired && isTrue(c.IsBlockIfExpired);
+          const reason = used ? 'sudah dipakai' : blocked ? 'expired, ditolak' : expired ? 'expired' : '';
+          return (
+            <option key={c.id} value={c.id} disabled={String(c.id) !== current && (used || blocked)}>
+              {[c.CertificateName, c.CertificateNo].filter(Boolean).join(' - ') || c.PersonnelRole}{reason && ` (${reason})`}
+            </option>
+          );
+        })}
+      </select>
+    );
+  };
+
   // Alasan unit tidak bisa dipilih (server juga menolaknya)
   const unavailable = (unit, row) => {
     if (isTrue(unit.IsOutOfService)) return 'rusak';
@@ -65,7 +102,6 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
   };
 
   const certificateRequired = rows.equipment.filter((r) => r.IsCertificateRequired);
-  const permitEnd = (header.EndTime || '').slice(0, 10);
   const certificateReady = certificateRequired.filter((r) => r.IsCertified && r.CertificateNo
     && !(r.CertificateExpiry && r.CertificateExpiry < permitEnd));
 
@@ -75,6 +111,7 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
       || (!row.HSE_Equipment_ID && row.hadUnit && CERTIFICATE.includes(f)));
     if (type === 'check') return <input type="checkbox" aria-label={l} className="size-5 accent-cyan-500" checked={!!row[f]} disabled={!tabOpen || fromUnit} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.checked })} />;
     const props = { 'aria-label': l, className: fieldCls, style: fieldStyle, value: row[f] ?? '' };
+    if (type === 'certificate') return certificateSelect(row, props);
     if (type === 'template') {
       const current = String(row[f] ?? '');
       return (
@@ -111,7 +148,13 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
       );
     }
     const locked = fromUnit || (tab === 'personnel' && (f === 'SeqNo' || !!row.HSE_PersonnelTemplate_ID));
-    return <input type={type} {...props} disabled={!tabOpen || locked} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.value })} />;
+    const warn = tab === 'personnel' && f === 'CertificateExpiry' && isExpired(row[f]);
+    return (
+      <>
+        <input type={type} {...props} disabled={!tabOpen || locked} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.value })} />
+        {warn && <p className="text-xs text-rose-700">Expired, tidak mencakup masa permit</p>}
+      </>
+    );
   };
 
   return (

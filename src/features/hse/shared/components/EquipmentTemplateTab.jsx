@@ -1,5 +1,5 @@
 import React from 'react';
-import EquipmentUnits from './EquipmentUnits';
+import TemplateLines from './TemplateLines';
 import TemplateRecordPage from './TemplateRecordPage';
 
 const PERMIT_TYPES = 'HW=Hot Work,CW=Cold Work,WH=Work at Height,CS=Confined Space,EL=Electrical / LOTO,EX=Excavation,LF=Lifting Operation,GW=General Work'
@@ -21,7 +21,11 @@ export default function EquipmentTemplateTab() {
     <TemplateRecordPage title="Equipment Template" text="Atur jenis alat per Permit, lalu daftarkan unit alatnya pada tab di bawah."
       table="hse_equipmenttemplate" order="PermitType,SeqNo" fields={TEMPLATE} defaults={TEMPLATE_DEFAULTS}>
       {(template) => (template
-        ? <EquipmentUnits key={template.id} template={template} fields={UNIT} />
+        ? (
+          <TemplateLines key={template.id} table="hse_equipment" parent={['HSE_EquipmentTemplate_ID', template.id]} fields={UNIT} order="Value"
+            defaults={{ IsCertificateRequired: template.IsCertificateRequired, IsOutOfService: false }}
+            title="Unit Equipment" noun="unit" nameOf={(unit) => unit.Name} />
+        )
         : <p className="border-t-2 border-cyan-300 p-6 text-center text-sm text-neutral-500">Simpan template dulu, lalu isi unit alatnya di sini.</p>)}
     </TemplateRecordPage>
   );

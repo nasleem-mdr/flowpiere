@@ -12,9 +12,9 @@ const GROUPS = {
   soon: { label: 'Akan expire ≤ 90 hari', codes: ['C30', 'C90'] },
   urgent: { label: 'Expire ≤ 30 hari', codes: ['C30'] },
   expired: { label: 'Sudah expired', codes: ['EX'] },
-  incomplete: { label: 'Data belum lengkap', codes: ['NC', 'ND'] },
+  incomplete: { label: 'Data belum lengkap', codes: ['NC', 'ND', 'NONE'] },
 };
-const STATUS = { OK: 'Berlaku', C90: '≤ 90 hari', C30: '≤ 30 hari', EX: 'Expired', NC: 'Tanpa nomor sertifikat', ND: 'Tanpa tanggal expired' };
+const STATUS = { OK: 'Berlaku', C90: '≤ 90 hari', C30: '≤ 30 hari', EX: 'Expired', NC: 'Tanpa nomor sertifikat', ND: 'Tanpa tanggal expired', NONE: 'Belum punya sertifikat' };
 const SOURCES = { PS: 'Personil', EQ: 'Master Equipment', PE: 'Equipment Permit (manual)' };
 const codeOf = (v) => v?.id ?? v;
 const dateText = (v) => (v ? String(v).slice(0, 10).split('-').reverse().join('-') : '—');
@@ -27,8 +27,21 @@ export default function CertExpiryDashboard() {
 
   const load = useCallback(() => {
     setStatus({ loading: true });
-    fetchAll('hse_certexpiry_v', '$orderby=CertificateExpiry')
-      .then((r) => { setRows(r.map((x) => ({ ...x, code: codeOf(x.CertStatus), source: codeOf(x.CertSource) }))); setStatus({}); })
+    // View hanya memuat baris sertifikat, jadi personil tanpa sertifikat diambil terpisah
+    Promise.all([
+      fetchAll('hse_certexpiry_v', '$orderby=CertificateExpiry'),
+      fetchAll('hse_personneltemplate', '$filter=IsActive eq true&$select=Name,AD_Org_ID&$orderby=Name'),
+      fetchAll('hse_personneldetail', '$filter=IsActive eq true&$select=HSE_PersonnelTemplate_ID'),
+    ])
+      .then(([view, people, certificates]) => {
+        const certified = new Set(certificates.map((c) => fkId(c.HSE_PersonnelTemplate_ID)));
+        setRows([
+          ...view.map((x) => ({ ...x, code: codeOf(x.CertStatus), source: codeOf(x.CertSource) })),
+          ...people.filter((p) => !certified.has(p.id))
+            .map((p) => ({ id: `none-${p.id}`, Name: p.Name, AD_Org_ID: p.AD_Org_ID, source: 'PS', code: 'NONE' })),
+        ]);
+        setStatus({});
+      })
       .catch((e) => setStatus({ error: e.message }));
   }, []);
   useEffect(load, [load]);

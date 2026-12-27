@@ -34,7 +34,7 @@ export const FORMS = {
     fields: [
       ['DateDoc', 'Tanggal Dokumen', 'date', true], ['EventDate', 'Waktu Kejadian', 'datetime-local', true],
       ['ObservationType', 'Jenis Observasi', 'select', true, 'observations'], ['Category', 'Kategori', 'select', true, 'categories'],
-      ['WorkLocation', 'Lokasi Kejadian', 'text', true], ['ObservedPerson_ID', 'Orang terkait', 'ref', false, 'users'],
+      ['WorkLocation', 'Lokasi Kegiatan', 'text', true], ['ObservedPerson_ID', 'Orang terkait', 'ref', false, 'users'],
       ['PIC_ID', 'PIC', 'ref', (h) => h.ObservationType !== 'PO', 'users'], ['DueDate', 'Batas Waktu', 'date'],
       ['Description', 'Uraian kejadian', 'textarea', true], ['ImmediateAction', 'Tindakan segera', 'textarea'],
     ],
@@ -44,7 +44,7 @@ export const FORMS = {
     fields: [
       ['DateDoc', 'Tanggal dokumen', 'date', true], ['Name', 'Nama', 'text', true],
       ['HSE_WorkReference_ID', 'Work reference', 'ref', false, 'refs'], ['Owner_ID', 'Owner', 'ref', false, 'users'],
-      ['WorkLocation', 'Lokasi kerja', 'text'], ['Activity', 'Aktivitas', 'text'], ['StatusNote', 'Catatan Status', 'text'],
+      ['WorkLocation', 'Lokasi kegiatan', 'text'], ['Activity', 'Aktivitas', 'text'], ['StatusNote', 'Catatan Status', 'text'],
     ],
     lines: {
       table: 'hse_hiraline', parent: 'HSE_HIRA_ID',
