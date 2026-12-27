@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getLoginInfo } from '@/shared/hooks/useLoginInfo';
+import { idempiereApi } from '@/api/idempiereApi';
 import { toApi, fromApi, save, getPermit, fkId } from '../api/permitApi';
 import { HEADER, LOOKUPS, AFTER_SUBMIT } from '../utils/permitFields';
 import usePermitOptions from './usePermitOptions';
@@ -15,6 +16,10 @@ export default function usePermitDocument() {
   const [header, setHeader] = useState(newHeader);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const [filling, setFilling] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
+  const fillSeq = useRef(0); // abaikan respons auto fill yang sudah basi
+  const cancelFill = useCallback(() => { fillSeq.current += 1; setFilling(false); }, []);
   const fail = useCallback((e) => setMessage({ error: true, text: e.message }), []);
   const options = usePermitOptions(id, fail);
   const { rows, loadRows, saveRows, patchRow, addRow, dropRow } = usePermitRows();
@@ -25,17 +30,42 @@ export default function usePermitDocument() {
   const closureOpen = headerOpen || status !== 'CL';
 
   const load = useCallback(async () => {
+    cancelFill();
+    setShowMissing(false);
     if (!id) { setDoc(null); setHeader(newHeader()); await loadRows(); return; }
     const d = await getPermit(id);
     setDoc(d);
     const value = ([f, , t]) => t === 'check' ? d[f] === true || d[f] === 'Y' : t === 'select' ? fkId(d[f]) ?? '' : fromApi(d[f], t === 'area' ? 'text' : t);
     setHeader({ ...Object.fromEntries(HEADER.map((f) => [f[0], value(f)])), Requester_ID: fkId(d.Requester_ID) ?? '' });
     await loadRows(id);
-  }, [id, loadRows]);
+  }, [id, loadRows, cancelFill]);
 
   useEffect(() => { load().catch(fail); }, [load, fail]);
 
-  const change = (field, value) => setHeader((h) => ({ ...h, [field]: value }));
+  // Seperti callout iDempiere: ambil Business Partner, uraian, dan lokasi dari Work Reference, bila ada
+  async function fillFromWorkReference(refId) {
+    cancelFill();
+    if (!refId) return;
+    const seq = fillSeq.current;
+    setFilling(true);
+    try {
+      const r = await idempiereApi(`/models/hse_workreference/${refId}?$select=C_BPartner_ID,Description,WorkLocation`);
+      if (seq !== fillSeq.current) return;
+      const partner = fkId(r.C_BPartner_ID);
+      const text = String(r.Description || '').trim();
+      const location = String(r.WorkLocation || '').trim();
+      setHeader((h) => ({ ...h, ...(partner && { C_BPartner_ID: partner }), ...(text && { Description: text }), ...(location && { WorkLocation: location }) }));
+    } catch (e) {
+      if (seq === fillSeq.current) fail(e);
+    } finally {
+      if (seq === fillSeq.current) setFilling(false);
+    }
+  }
+
+  const change = (field, value) => {
+    setHeader((h) => ({ ...h, [field]: value }));
+    if (field === 'HSE_WorkReference_ID') fillFromWorkReference(value);
+  };
 
   function headerBody() {
     const body = {};
@@ -55,7 +85,10 @@ export default function usePermitDocument() {
     let permitId = doc?.id;
     if (headerOpen) {
       const missing = HEADER.filter(([f, , , req]) => req && !header[f]).map(([, label]) => label);
-      if (missing.length) throw new Error(`Lengkapi dulu: ${missing.join(', ')}`);
+      if (missing.length) {
+        setShowMissing(true);
+        throw Object.assign(new Error(`Lengkapi dulu: ${missing.join(', ')}`), { validation: true });
+      }
       const body = headerBody();
       if (!permitId) body.AD_Org_ID = getLoginInfo().orgId;
       permitId = (await save('hse_permit', permitId, body)).id;
@@ -77,7 +110,8 @@ export default function usePermitDocument() {
     } catch (e) {
       fail(e);
       // Tiap baris disimpan terpisah: samakan lagi dengan server agar tidak POST ganda
-      if (doc) await load().catch(() => {});
+      // Kecuali validasi form: belum ada yang terkirim, isian dan penanda merah dipertahankan
+      if (doc && !e.validation) await load().catch(() => {});
     } finally { setBusy(false); }
   }
 
@@ -113,5 +147,5 @@ export default function usePermitDocument() {
 
   const openDoc = (value) => { setMessage(null); navigate(value ? `/permit/${value}` : '/permit'); };
 
-  return { id, doc, header, options, busy, message, status, headerOpen, closureOpen, rows, change, openDoc, run, changeStatus, closePermit, showError, patchRow, addRow, dropRow };
+  return { id, doc, header, options, busy: busy || filling, message, status, headerOpen, closureOpen, showMissing, rows, change, openDoc, run, changeStatus, closePermit, showError, patchRow, addRow, dropRow };
 }
