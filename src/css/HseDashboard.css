@@ -33,3 +33,18 @@
 .hsed-docs nav a, .hsed-docs nav button { padding: 7px 12px; border: 1px solid #0891b2; border-radius: 8px; background: #fff; color: #0e7490; font-size: 13px; text-decoration: none; cursor: pointer; }
 .hsed-tag { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: #f1f5f9; color: #475569; font-size: 12px; }
 .hsed-alert { margin: 0; padding: 10px 14px; border-radius: 8px; background: #fff1f2; color: #be123c; }
+
+.hsed-board { align-items: center; padding-top: 12px; padding-bottom: 12px; }
+.hsed-brand { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+.hsed-icon { flex: none; width: 104px; height: 104px; color: #facc15; }
+.hsed-tabs { display: flex; gap: 6px; align-self: flex-end; margin-bottom: 14px; }
+.hsed-tabs button { min-width: 116px; min-height: 36px; padding: 0 12px; border: 2px solid #facc15; border-radius: 4px; background: #facc15; color: #0f172a; font-weight: 700; font-size: 13px; cursor: pointer; }
+/* Tab yang tidak aktif hanya bergaris tepi, supaya posisi saat ini terlihat */
+.hsed-tabs button:not([aria-current]) { background: transparent; color: #facc15; }
+.hsed-tabs button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-width: 640px) {
+  .hsed-icon { width: 64px; height: 64px; }
+  .hsed-brand { gap: 12px; }
+  .hsed-tabs { width: 100%; margin-bottom: 0; }
+  .hsed-tabs button { flex: 1; min-height: 44px; }
+}

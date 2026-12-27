@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import IconButton from '../../shared/components/IconButton';
 import { DETAIL_TABS } from '../utils/permitFields';
 import { fieldCls, fieldStyle } from './PermitHeaderForm';
-import { fromApi } from '../api/permitApi';
+import { fromApi, fkId } from '../api/permitApi';
 
 // Diisi server dari master unit, jadi tidak bisa diketik selama unit terpilih
 const FROM_UNIT = ['Name', 'CertificateNo', 'CertificateExpiry', 'IsCertified'];
@@ -33,11 +33,29 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
     return rows.equipment.some((r) => r.key !== row.key && String(r.HSE_Equipment_ID) === String(unit.id)) ? 'sudah dipakai' : '';
   };
 
+  const categoryOf = (unit) => String(fkId(unit?.HSE_EquipmentTemplate_ID) ?? '');
+  const categories = options.categories.filter((c) => fkId(c.PermitType) === fkId(header.PermitType));
+
+  // Sama dengan EquipmentTemplateCallout: unit dari kategori lain dilepas
+  const pickCategory = (row, value) => {
+    const category = options.categories.find((c) => String(c.id) === value);
+    const unit = options.equipment.find((x) => String(x.id) === String(row.HSE_Equipment_ID));
+    const keepUnit = !category || (!!unit && categoryOf(unit) === value);
+    patchRow('equipment', row.key, {
+      HSE_EquipmentTemplate_ID: value,
+      ...(!keepUnit && {
+        HSE_Equipment_ID: '', Name: category.Name, CertificateNo: '', CertificateExpiry: '', IsCertified: false,
+        IsCertificateRequired: isTrue(category.IsCertificateRequired),
+      }),
+    });
+  };
+
   // Sama dengan EquipmentCallout di org.nsoft.hse
   const pickUnit = (row, value) => {
     const unit = options.equipment.find((x) => String(x.id) === value);
     patchRow('equipment', row.key, unit ? {
       HSE_Equipment_ID: value,
+      HSE_EquipmentTemplate_ID: categoryOf(unit) || row.HSE_EquipmentTemplate_ID || '',
       Name: unit.Name ?? '',
       CertificateNo: unit.CertificateNo ?? '',
       CertificateExpiry: fromApi(unit.CertificateExpiry, 'date'),
@@ -67,13 +85,25 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
         </select>
       );
     }
+    if (type === 'category') {
+      const current = String(row[f] ?? '');
+      return (
+        <select {...props} className={`${fieldCls} min-w-40`} disabled={!tabOpen} onChange={(e) => pickCategory(row, e.target.value)}>
+          <option value="">Semua kategori</option>
+          {current && !categories.some((c) => String(c.id) === current) && <option value={current}>{options.categories.find((c) => String(c.id) === current)?.Name ?? row.Name}</option>}
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.Name}</option>)}
+        </select>
+      );
+    }
     if (type === 'equipment') {
       const current = String(row[f] ?? '');
+      const category = String(row.HSE_EquipmentTemplate_ID ?? '');
+      const units = options.equipment.filter((x) => !category || categoryOf(x) === category);
       return (
         <select {...props} className={`${fieldCls} min-w-48`} disabled={!tabOpen} onChange={(e) => pickUnit(row, e.target.value)}>
           <option value="">Pilih unit...</option>
-          {current && !options.equipment.some((x) => String(x.id) === current) && <option value={current}>{row.Name}</option>}
-          {options.equipment.map((x) => {
+          {current && !units.some((x) => String(x.id) === current) && <option value={current}>{row.Name}</option>}
+          {units.map((x) => {
             const reason = String(x.id) === current ? '' : unavailable(x, row);
             return <option key={x.id} value={x.id} disabled={!!reason}>{[x.Value, x.Name].filter(Boolean).join(' - ')}{reason && ` (${reason})`}</option>;
           })}

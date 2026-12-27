@@ -61,6 +61,7 @@ import SeoPage from '@/features/hse/pages/SeoPage';
 import HiraPage from '@/features/hse/pages/HiraPage';
 import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
 import ManHoursPage from '@/features/hse/pages/ManHoursPage';
+import RiskSetupPage from '@/features/hse/pages/RiskSetupPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -70,6 +71,7 @@ import DashboardStats from "@/features/dashboard/pages/DashboardStats";
 
 import { Header, Sidebar } from "@/shared/components/setup"; 
 
+import TabbedPages from '@/shared/components/tabs/TabbedPages';
 import '@/css/AppLayout.css'; 
 import InventoryStockReport from "@/features/material/inventory/pages/InventoryStockReport";
 import WorkflowApprovalContainer from "@/features/workflow/pages/WorkflowApprovalContainer";
@@ -146,7 +148,7 @@ function AppContent() {
                   />
 
                   <main className="content">
-                    <Routes>
+                    <TabbedPages key={`${session.roleId}-${session.orgId}`}>
                       <Route path="/" element={<Navigate to="/dashboard-stats" replace />} />
                       <Route path="/dashboard-stats" element={<DashboardStats session={session} />} />
                       <Route path="/dashboard" element={<Dashboard session={session} />} />
@@ -246,6 +248,7 @@ function AppContent() {
                         <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
                       <Route path="/hse/dashboard" element={<ProtectedRoute windowKey="hseDashboard"><HseDashboardPage /></ProtectedRoute>} />
+                      <Route path="/hse/risk-setup" element={<ProtectedRoute windowKey="hseRiskSetup"><RiskSetupPage /></ProtectedRoute>} />
                       <Route path="/hse/man-hours" element={<ProtectedRoute windowKey="hseManHours"><ManHoursPage /></ProtectedRoute>} />
                       {['/permit', '/permit/:id'].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitPage /></ProtectedRoute>} />
@@ -404,7 +407,7 @@ function AppContent() {
                           <SalesOrderDetailReport />
                         </ProtectedRoute>
                       } />
-                    </Routes>
+                    </TabbedPages>
                   </main>
                 </div>
               </div>

@@ -2,20 +2,15 @@ import React, { useEffect, useState } from 'react';
 import '@/css/HseDashboard.css';
 import '@/css/ManHours.css';
 import ConfirmModal from '../shared/components/ConfirmModal';
+import { NumberInput, OrgSelect } from '../shared/components/ManHoursFields';
+import ManHoursGenerateModal from '../shared/components/ManHoursGenerateModal';
+import ManHoursReviewConfirmModal from '../shared/components/ManHoursReviewConfirmModal';
+import ManHoursStandardModal from '../shared/components/ManHoursStandardModal';
 import useManHours, { totalHours } from '../shared/hooks/useManHours';
 import useFillHeight from '../shared/hooks/useFillHeight';
+import { num, today, toDisplayDate } from '../shared/utils/manHoursFormat';
 
-const today = () => new Date().toLocaleDateString('en-CA');
-const num = (v) => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 const PARTS = [['Headcount', 'Orang'], ['HoursPerPerson', 'Jam/orang'], ['OvertimeHours', 'Lembur (jam)'], ['AbsentHours', 'Tidak hadir (jam)']];
-
-function NumberInput({ label, ...props }) {
-  return <label><span>{label}</span><input type="number" min="0" step="any" inputMode="decimal" {...props} /></label>;
-}
-
-function OrgSelect({ orgs, ...props }) {
-  return <label><span>Organisasi</span><select required {...props}><option value="">Pilih…</option>{orgs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>;
-}
 
 function AddForm({ orgs, busy, onAdd }) {
   const empty = { DateDoc: today(), orgId: '', Headcount: '', HoursPerPerson: '8', OvertimeHours: '', AbsentHours: '', ManHours: '', Description: '' };
@@ -49,51 +44,16 @@ function AddForm({ orgs, busy, onAdd }) {
   );
 }
 
-function StandardModal({ orgs, standards, busy, message, onSave, onClose }) {
-  const [form, setForm] = useState({ orgId: '', Headcount: '', HoursPerPerson: '8' });
-  const [sent, setSent] = useState(false);
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-  const pick = (orgId) => {
-    const found = standards.find((s) => s.orgId === orgId);
-    setForm({ orgId, Headcount: found?.Headcount ?? '', HoursPerPerson: found?.HoursPerPerson ?? '8' });
-    setSent(false);
-  };
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="modal-backdrop">
-      <div className="modal-card mh-modal" role="dialog" aria-modal="true" aria-labelledby="mh-standard-title">
-        <h2 id="mh-standard-title">Setup Standar</h2>
-        <p>Angka untuk pengisian otomatis Senin–Jumat.</p>
-        <ul>
-          {standards.map((s) => <li key={s.id}>{s.orgName}: {num(s.Headcount)} orang × {num(s.HoursPerPerson)} jam = <strong>{num(s.Headcount * s.HoursPerPerson)} jam/hari</strong></li>)}
-          {!standards.length && <li>Belum ada angka standar.</li>}
-        </ul>
-        {sent && message && <p role="alert" className={message.error ? 'hsed-alert' : 'mh-ok'}>{message.text}</p>}
-        <form onSubmit={(e) => { e.preventDefault(); setSent(true); onSave(form); }}>
-          <OrgSelect orgs={orgs} autoFocus value={form.orgId} onChange={(e) => pick(e.target.value)} />
-          <NumberInput label="Jumlah orang" required min="1" step="1" value={form.Headcount} onChange={set('Headcount')} />
-          <NumberInput label="Jam per orang" required max="24" value={form.HoursPerPerson} onChange={set('HoursPerPerson')} />
-          <div className="mh-modal-actions">
-            <button type="button" className="mh-btn is-plain" onClick={onClose}>Tutup</button>
-            <button type="submit" className="mh-btn" disabled={busy}>Simpan standar</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 export default function ManHoursPage() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [org, setOrg] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [setup, setSetup] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [reviewId, setReviewId] = useState(null);
   const [pageRef, height] = useFillHeight();
   const data = useManHours(month);
+  const reviewRow = data.rows.find((r) => r.id === reviewId);
   const list = data.rows.filter((r) => !org || r.orgId === org);
   const pending = list.filter((r) => !r.IsReviewed);
   const total = list.reduce((sum, r) => sum + totalHours(r), 0);
@@ -101,7 +61,10 @@ export default function ManHoursPage() {
   return (
     <div className="hsed mh-page" ref={pageRef} style={{ height }}>
       <header className="mh-top">
-        <button type="button" className="mh-btn is-dark" onClick={() => setSetup(true)}>Setup Standar</button>
+        <div className="mh-top-actions">
+          <button type="button" className="mh-btn" onClick={() => setGenerating(true)}>Generate Daily Man Hours</button>
+          <button type="button" className="mh-btn is-dark" onClick={() => setSetup(true)}>Setup Standar</button>
+        </div>
         <h1>Manual</h1>
       </header>
 
@@ -128,7 +91,7 @@ export default function ManHoursPage() {
           const row = data.merged(original);
           const dirty = !!data.drafts[row.id];
           const hasPeople = Number(original.Headcount) > 0;
-          const date = row.DateDoc.split('-').reverse().join('-');
+          const date = toDisplayDate(row.DateDoc);
           return (
             <section key={row.id} className="mh-row" aria-label={`Man Hours ${date} ${row.orgName}`}>
               <p className="mh-meta">
@@ -144,14 +107,27 @@ export default function ManHoursPage() {
               <label className="mh-desc"><span>Keterangan</span><input maxLength={255} value={row.Description} disabled={data.busy} onChange={(e) => data.edit(row, 'Description', e.target.value)} /></label>
               <div className="mh-actions">
                 <button type="button" className="mh-btn" disabled={data.busy || !dirty} onClick={() => data.saveRow(original)}>Simpan</button>
-                {!row.IsReviewed && <button type="button" className="mh-btn is-plain" title="Simpan & review" disabled={data.busy} onClick={() => data.saveRow(original, true)}>Review</button>}
+                {!row.IsReviewed && <button type="button" className="mh-btn is-plain" disabled={data.busy} onClick={() => setReviewId(row.id)}>Review</button>}
               </div>
             </section>
           );
         })}
       </div>
 
-      {setup && <StandardModal orgs={data.orgs} standards={data.standards} busy={data.busy} message={data.message} onSave={data.saveStandard} onClose={() => setSetup(false)} />}
+      {setup && <ManHoursStandardModal orgs={data.orgs} standards={data.standards} busy={data.busy} message={data.message} onSave={data.saveStandard} onClose={() => setSetup(false)} />}
+
+      {generating && <ManHoursGenerateModal standards={data.standards} busy={data.busy} message={data.message} onGenerate={data.generate} onClose={() => setGenerating(false)} />}
+
+      {reviewRow && (
+        <ManHoursReviewConfirmModal
+          row={data.merged(reviewRow)}
+          dirty={!!data.drafts[reviewRow.id]}
+          busy={data.busy}
+          message={data.message}
+          onConfirm={(note) => data.saveRow(reviewRow, true, { Description: note })}
+          onClose={() => setReviewId(null)}
+        />
+      )}
 
       <ConfirmModal
         isOpen={confirming}

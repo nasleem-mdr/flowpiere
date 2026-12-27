@@ -1,7 +1,7 @@
 .mh-page { display: flex; flex-direction: column; gap: 0; min-height: 560px; box-sizing: border-box; overflow-y: auto; background: #f9f9f9; color: #1a1a1a; }
 .mh-page > * { flex-shrink: 0; }
 .mh-top { display: flex; flex-direction: column; padding: 10px 24px 6px; border-bottom: 1px solid #0ff; }
-.mh-top .mh-btn { align-self: flex-end; }
+.mh-top-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .mh-top h1 { margin: 0; font-size: 18px; text-transform: uppercase; color: inherit; }
 .mh-page > [role="alert"], .mh-page > .mh-ok { margin: 8px 24px 0; }
 
@@ -14,8 +14,8 @@
 .mh-add-hours .mh-btn { align-self: flex-end; min-width: 128px; }
 
 .mh-page label, .mh-modal label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; }
-.mh-page input, .mh-page select, .mh-page textarea, .mh-modal input, .mh-modal select { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #0ff; border-radius: 0; background: #fff; color: #0f172a; font: inherit; font-size: 16px; }
-.mh-page textarea { padding: 8px 10px; resize: none; }
+.mh-page input, .mh-page select, .mh-page textarea, .mh-modal input, .mh-modal select, .mh-modal textarea { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 10px; border: 1px solid #0ff; border-radius: 0; background: #fff; color: #0f172a; font: inherit; font-size: 16px; }
+.mh-page textarea, .mh-modal textarea { padding: 8px 10px; resize: none; }
 .mh-page input:read-only, .mh-page input:disabled { background: #ececec; }
 .mh-page :focus-visible, .mh-modal :focus-visible { outline: 2px solid #0e7490; outline-offset: 1px; }
 
@@ -33,6 +33,8 @@
 .mh-list { flex: 1 1 0; min-height: 200px; overflow-y: auto; scrollbar-gutter: stable; }
 .mh-page > .mh-list { flex-shrink: 1; }
 .mh-row { padding-top: 8px; row-gap: 2px; }
+/* Acuan label tersembunyi (position: absolute), agar tidak memanjangkan scroll halaman */
+.mh-row label { position: relative; }
 .mh-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; margin: 0; color: #0e7490; font-size: 11px; }
 .mh-meta span + span::before { content: "|"; padding: 0 5px; }
 .mh-total { grid-column: span 4; }

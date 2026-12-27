@@ -6,12 +6,14 @@ import '@/css/WorkflowApproval.css';
 import '@/css/HseDashboard.css';
 import { fetchAll } from '../shared/api/permitApi';
 import KpiSources from '../shared/components/KpiSources';
+import CertExpiryDashboard from '../shared/components/CertExpiryDashboard';
+import DashboardBoard, { TABS } from '../shared/components/DashboardBoard';
 import { METRICS, MONTHS, monthKey, monthsWithoutLti, summarize } from '../shared/utils/kpi';
 
 const num = (v, digits = 0) => (v === null ? '—' : v.toLocaleString('id-ID', { maximumFractionDigits: digits }));
 const CARDS = ['IncidentCount', 'RecordableCount', 'LostTimeCount', 'NearMissCount', 'SeoCount', 'CapaCount', 'ManHours'];
 
-export default function HseDashboardPage() {
+function KpiDashboard() {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState({ loading: true });
   // Pilihan disimpan di URL, jadi tombol Kembali dari dokumen mengembalikan tampilan yang sama
@@ -68,20 +70,14 @@ export default function HseDashboardPage() {
   const openBar = (key) => (_, index) => show({ metric: key, month: index + 1 });
 
   return (
-    <div className="hsed">
-      <header className="hsed-board">
-        <div>
-          <h1>Dashboard HSE</h1>
-          <p className="hsed-streak"><strong>{safeMonths ?? '—'}</strong><span>bulan berturut-turut<br />tanpa Lost Time Injury</span></p>
-        </div>
-        <div className="hsed-filters">
+    <>
+      <DashboardBoard stat={safeMonths ?? '—'} caption={['bulan berturut-turut', 'tanpa Lost Time Injury']}>
           <label>Tahun<select value={year} onChange={(e) => select({ year: e.target.value, month: '' })}>{years.map((y) => <option key={y}>{y}</option>)}</select></label>
           <label>Organisasi<select value={orgId} onChange={(e) => select({ org: e.target.value })}>
             <option value="">Semua</option>{orgs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select></label>
           <button type="button" onClick={load} disabled={status.loading}>Muat ulang</button>
-        </div>
-      </header>
+      </DashboardBoard>
 
       {status.error && <p role="alert" className="hsed-alert">Gagal memuat KPI: {status.error}</p>}
       {status.loading && <p className="hsed-empty">Memuat KPI…</p>}
@@ -172,6 +168,19 @@ export default function HseDashboardPage() {
           </div>
         </>
       )}
+    </>
+  );
+}
+
+const DASHBOARDS = { kpi: KpiDashboard, cert: CertExpiryDashboard };
+
+export default function HseDashboardPage() {
+  const [params] = useSearchParams();
+  const tab = TABS[params.get('tab')] ? params.get('tab') : 'kpi';
+  const Content = DASHBOARDS[tab];
+  return (
+    <div className="hsed">
+      <Content />
     </div>
   );
 }
