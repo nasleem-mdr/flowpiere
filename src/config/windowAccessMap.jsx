@@ -41,6 +41,7 @@ export const WINDOW_ACCESS_MAP = {
   // ===== List / Report =====
   salesOrderDetailReport:  143,
   permitToWork:            null,
+  request:                 null, // isi AD_Window_ID window Request bila perlu dibatasi role
   hseDashboard:            null,
   hseManHours:             null,
   hseWorkReference:        null,

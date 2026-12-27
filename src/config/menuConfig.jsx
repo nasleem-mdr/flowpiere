@@ -72,6 +72,14 @@ export const menuSections = [
         ]
     },
     {
+        sectionKey: 'request',
+        sectionLabel: 'Request',
+        defaultCollapsed: true,
+        items: [
+            { key: 'request', windowKey: 'request', path: '/request', label: 'Request', icon: <TbClipboardList size={24}/> },
+        ]
+    },
+    {
         sectionKey: 'sales',
         sectionLabel: 'Sales',
         defaultCollapsed: true,

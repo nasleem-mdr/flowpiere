@@ -1,0 +1,20 @@
+/* Sengaja tanpa @layer: Login.css punya `* { margin: 0; padding: 0 }` global yang mengalahkan utility Tailwind */
+.rq { box-sizing: border-box; padding: 16px; }
+.rq > header { margin-bottom: 12px; }
+.rq > header a { padding: 8px 16px; }
+.rq > div > header { padding: 16px 20px; }
+.rq fieldset { padding: 8px 20px 20px; }
+.rq legend { margin-left: -8px; padding: 0 8px; }
+.rq input, .rq select, .rq textarea { padding: 8px 12px; }
+.rq > [role='alert'] { margin-bottom: 12px; padding: 12px; }
+.rq > div > [role='alert'] { margin: 0 20px 16px; padding: 12px; }
+.rq section { padding: 16px 20px; }
+.rq section h2, .rq section p { margin-bottom: 8px; }
+.rq li > a { padding: 12px 16px; }
+.rq li.cursor-pointer { padding: 8px 12px; }
+
+@media (max-width: 640px) {
+  .rq { padding: 8px; }
+  .rq > div > header, .rq section { padding: 12px; }
+  .rq fieldset { padding: 8px 12px 16px; }
+}

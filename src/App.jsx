@@ -62,6 +62,8 @@ import HiraPage from '@/features/hse/pages/HiraPage';
 import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
 import ManHoursPage from '@/features/hse/pages/ManHoursPage';
 import RiskSetupPage from '@/features/hse/pages/RiskSetupPage';
+import RequestListPage from '@/features/rrequest/pages/RequestListPage';
+import RequestFormPage from '@/features/rrequest/pages/RequestFormPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import IDempiereAuth from "@/features/login/pages/IDempiereAuth";
 
@@ -252,6 +254,10 @@ function AppContent() {
                       <Route path="/hse/man-hours" element={<ProtectedRoute windowKey="hseManHours"><ManHoursPage /></ProtectedRoute>} />
                       {['/permit', '/permit/:id'].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey="permitToWork"><PermitPage /></ProtectedRoute>} />
+                      ))}
+                      <Route path="/request" element={<ProtectedRoute windowKey="request"><RequestListPage /></ProtectedRoute>} />
+                      {['/request/new', '/request/:id'].map((path) => (
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey="request"><RequestFormPage /></ProtectedRoute>} />
                       ))}
                       <Route path="/internal-use" element={
                         <ProtectedRoute windowKey="internalUse">
