@@ -58,6 +58,8 @@ import PaymentVendorList  from '@/features/banking/payment/pages/PaymentVendorLi
 import PermitPage from '@/features/hse/pages/PermitPage';
 import WorkReferencePage from '@/features/hse/pages/WorkReferencePage';
 import SeoPage from '@/features/hse/pages/SeoPage';
+import JsaPage from '@/features/hse/pages/JsaPage';
+import IncidentPage from '@/features/hse/pages/IncidentPage';
 import HiraPage from '@/features/hse/pages/HiraPage';
 import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
 import ManHoursPage from '@/features/hse/pages/ManHoursPage';
@@ -246,7 +248,7 @@ function AppContent() {
                           <GoodsReceiptContainer />
                         </ProtectedRoute>
                       } />
-                      {[['hseWorkReference', '/hse/work-reference', WorkReferencePage], ['hseSeo', '/hse/seo', SeoPage], ['hseHira', '/hse/hira', HiraPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
+                      {[['hseWorkReference', '/hse/work-reference', WorkReferencePage], ['hseSeo', '/hse/seo', SeoPage], ['hseHira', '/hse/hira', HiraPage], ['hseIncident', '/hse/incident', IncidentPage], ['hseJsa', '/hse/jsa', JsaPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
                       <Route path="/hse/dashboard" element={<ProtectedRoute windowKey="hseDashboard"><HseDashboardPage /></ProtectedRoute>} />

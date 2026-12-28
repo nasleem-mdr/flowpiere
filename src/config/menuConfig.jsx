@@ -66,8 +66,10 @@ export const menuSections = [
             { key: 'hseManHours', windowKey: 'hseManHours', path: '/hse/man-hours', label: 'Man Hours', icon: <TbClockHour4 size={24}/> },
             { key: 'hseRiskSetup', windowKey: 'hseRiskSetup', path: '/hse/risk-setup', label: 'Risk Setup', icon: <TbGridDots size={24}/> },
             { key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle size={24}/> },
+            { key: 'hseJsa', windowKey: 'hseJsa', path: '/hse/jsa', label: 'JSA', icon: <TbClipboardList size={24}/> },
             { key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList size={24}/> },
             { key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye size={24}/> },
+            { key: 'hseIncident', windowKey: 'hseIncident', path: '/hse/incident', label: 'Incident', icon: <TbAlertTriangle size={24}/> },
             { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand size={24}/> },
         ]
     },

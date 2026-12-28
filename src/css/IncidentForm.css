@@ -1,0 +1,15 @@
+.seo-page .inc-card { max-width: 1040px; }
+.inc-status { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px 32px; border-bottom: 1px solid #a5f3fc; }
+.inc-status input { flex: 1 1 16rem; border: 1px solid #67e8f9; border-radius: 6px; }
+.inc-status button, .inc-add { padding: 8px 16px; border-radius: 6px; background: #1c1c1c; color: #fff; font-size: 14px; }
+.inc-flags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 24px; }
+.seo-grid .inc-flags label { flex-direction: row; align-items: center; gap: 8px; }
+.seo-grid .inc-flags input { min-height: 0; }
+.inc-detail { border-top: 1px solid #a5f3fc; padding: 16px; }
+.inc-tabs { display: flex; gap: 4px; overflow-x: auto; }
+.inc-tabs button { padding: 8px 12px; white-space: nowrap; border-bottom: 3px solid transparent; }
+.inc-tabs button[aria-selected="true"] { border-color: #1c1c1c; font-weight: 700; }
+.inc-scroll { overflow-x: auto; margin: 8px 0; }
+.inc-scroll table { width: 100%; font-size: 14px; border-collapse: collapse; }
+.inc-scroll :is(th, td) { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+.inc-scroll :is(select, textarea) { min-width: 10rem; width: 100%; border: 1px solid #67e8f9; border-radius: 4px; }

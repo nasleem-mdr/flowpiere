@@ -39,6 +39,7 @@ export default function useHseDocument(kind) {
     setHeader(read(fields, d));
     setLabels(Object.fromEntries(Object.entries(d).filter(([, v]) => v?.identifier).map(([k, v]) => [k, v.identifier])));
     setRows(children.map((r) => ({ ...read(lines.fields, r), key: r.id, id: r.id,
+      had: Object.fromEntries(lines.fields.filter((f) => f[2] === 'ref').map(([f]) => [f, fkId(r[f]) != null])),
       risk: [r.InitialRisk, r.ResidualRisk].map((x) => x?.identifier || x || '-') })));
   }, [id, table, fields, lines, newHeader]);
 
@@ -68,11 +69,24 @@ export default function useHseDocument(kind) {
     }
   }
 
+  // Seperti WorkSourceCallout: lokasi dan uraian JSA mengikuti Work Reference
+  async function fillFromReference(refId) {
+    if (!refId) return;
+    try {
+      const r = await idempiereApi(`/models/hse_workreference/${refId}?$select=Description,WorkLocation`);
+      setHeader((h) => (String(h.HSE_WorkReference_ID) !== String(refId) ? h : { ...h,
+        ...(r.Description && { Description: r.Description }), ...(r.WorkLocation && { WorkLocation: r.WorkLocation }) }));
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   const change = (f, v) => {
     // Ganti sumber = kosongkan semua referensi lama (SourceTypeCallout)
     if (f === 'SourceType') cancelFill();
     setHeader((h) => ({ ...h, [f]: v, ...(f === 'SourceType' && { C_Order_ID: '', C_Project_ID: '', R_Request_ID: '' }) }));
     if (SOURCES[f]) fillFromSource(f, v);
+    if (kind === 'jsa' && f === 'HSE_WorkReference_ID') fillFromReference(v);
   };
   const editRow = (key, f, v) => setRows((s) => s.map((r) => (r.key === key ? { ...r, [f]: v, dirty: true } : r)));
   const addRow = () => setRows((s) => [...s, { key: `new-${Date.now()}`, dirty: true, SeqNo: Math.max(0, ...s.map((r) => Number(r.SeqNo))) + 10 }]);
@@ -108,6 +122,12 @@ export default function useHseDocument(kind) {
       }
       for (const row of rows.filter((r) => r.dirty)) {
         const body = write(lines.fields, row);
+        // REST menolak null pada lookup baris (mis. PIC JSA): lewati, atau -1 untuk mengosongkan
+        for (const [f, , t] of lines.fields) {
+          if (t !== 'ref' || body[f] !== null) continue;
+          if (row.had?.[f]) body[f] = -1;
+          else delete body[f];
+        }
         if (!row.id) Object.assign(body, { [lines.parent]: docId, AD_Org_ID: fkId(doc.AD_Org_ID) });
         const saved = await save(lines.table, row.id, body);
         // Tandai tersimpan agar tidak POST ganda bila baris berikutnya gagal
@@ -135,8 +155,8 @@ export default function useHseDocument(kind) {
 
   // Work Reference yang sudah Approved hanya bisa ditutup (DocAction CL di org.nsoft.hse)
   const hseStatus = fkId(doc?.HSEStatus);
-  const approved = (kind === 'workReference' || kind === 'hira') && hseStatus === 'AP';
-  const closed = kind === 'workReference' && hseStatus === 'CL';
+  const approved = ['workReference', 'hira', 'jsa'].includes(kind) && hseStatus === 'AP';
+  const closed = ['workReference', 'jsa'].includes(kind) && hseStatus === 'CL';
 
   // Proses HSE_ReviseHIRA menyalin header dan detail menjadi Draft baru
   async function reviseDoc() {

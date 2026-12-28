@@ -105,11 +105,17 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
   const certificateReady = certificateRequired.filter((r) => r.IsCertified && r.CertificateNo
     && !(r.CertificateExpiry && r.CertificateExpiry < permitEnd));
 
+  const SOURCE_LABELS = { TP: 'Template', JS: 'JSA', MN: 'Manual' };
+
   const cell = (row, [f, l, type]) => {
+    if (type === 'source') return SOURCE_LABELS[row[f]] ?? 'Manual';
+    const fromJsa = row.ChecklistSource === 'JS';
+    // Uraian JSA bisa lebih panjang dari kolom Name
+    if (fromJsa && f === 'Name') return <p className="min-w-64 text-left">{row.Description || row.Name}</p>;
     // Setelah unit dilepas, server mengosongkan sertifikat saat simpan: isi manual sesudahnya
     const fromUnit = tab === 'equipment' && ((!!row.HSE_Equipment_ID && FROM_UNIT.includes(f))
       || (!row.HSE_Equipment_ID && row.hadUnit && CERTIFICATE.includes(f)));
-    if (type === 'check') return <input type="checkbox" aria-label={l} className="size-5 accent-cyan-500" checked={!!row[f]} disabled={!tabOpen || fromUnit} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.checked })} />;
+    if (type === 'check') return <input type="checkbox" aria-label={l} className="size-5 accent-cyan-500" checked={!!row[f]} disabled={!tabOpen || fromUnit || (fromJsa && f === 'IsMandatory')} onChange={(e) => patchRow(tab, row.key, { [f]: e.target.checked })} />;
     const props = { 'aria-label': l, className: fieldCls, style: fieldStyle, value: row[f] ?? '' };
     if (type === 'certificate') return certificateSelect(row, props);
     if (type === 'template') {
@@ -147,7 +153,7 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
         </select>
       );
     }
-    const locked = fromUnit || (tab === 'personnel' && (f === 'SeqNo' || !!row.HSE_PersonnelTemplate_ID));
+    const locked = fromUnit || (fromJsa && f === 'SeqNo') || (tab === 'personnel' && (f === 'SeqNo' || !!row.HSE_PersonnelTemplate_ID));
     const warn = tab === 'personnel' && f === 'CertificateExpiry' && isExpired(row[f]);
     return (
       <>
@@ -177,7 +183,7 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
               <tr key={row.key}>
                 {cols.map((col) => <td key={col[0]} className={`p-1 text-center ${col[2] === 'number' ? 'w-20' : ''}`}>{cell(row, col)}</td>)}
                 <td className="w-12 p-1 text-center">
-                  {tabOpen && (!noDelete || !row.id) && <IconButton icon="minus" label="Hapus baris" variant="remove" size={25} disabled={busy} onClick={() => dropRow(tab, row)} />}
+                  {tabOpen && (!noDelete || !row.id) && row.ChecklistSource !== 'JS' && <IconButton icon="minus" label="Hapus baris" variant="remove" size={25} disabled={busy} onClick={() => dropRow(tab, row)} />}
                     
                 </td>
               </tr>

@@ -6,6 +6,7 @@ import { toApi, fromApi, save, getPermit, fkId } from '../api/permitApi';
 import { HEADER, LOOKUPS, AFTER_SUBMIT } from '../utils/permitFields';
 import usePermitOptions from './usePermitOptions';
 import usePermitRows from './usePermitRows';
+import { option, withCurrent } from '../utils/hseUtils';
 
 const newHeader = () => ({ DateDoc: new Date().toLocaleDateString('en-CA'), PermitType: 'HW', Requester_ID: getLoginInfo().userId ?? '' });
 
@@ -54,7 +55,7 @@ export default function usePermitDocument() {
       const partner = fkId(r.C_BPartner_ID);
       const text = String(r.Description || '').trim();
       const location = String(r.WorkLocation || '').trim();
-      setHeader((h) => ({ ...h, ...(partner && { C_BPartner_ID: partner }), ...(text && { Description: text }), ...(location && { WorkLocation: location }) }));
+      setHeader((h) => (String(h.HSE_WorkReference_ID) !== String(refId) ? h : { ...h, ...(partner && { C_BPartner_ID: partner }), ...(text && { Description: text }), ...(location && { WorkLocation: location }) }));
     } catch (e) {
       if (seq === fillSeq.current) fail(e);
     } finally {
@@ -62,10 +63,32 @@ export default function usePermitDocument() {
     }
   }
 
+  const findJsa = (jsaId) => options.jsaList.find((j) => String(j.id) === String(jsaId));
+  const refOf = (jsa) => fkId(jsa?.HSE_WorkReference_ID) ?? '';
+
+  // Sama dengan PermitJsaCallout: isi Work Reference bila kosong, lalu lengkapi lokasi dan uraian yang masih kosong
+  async function pickJsa(value) {
+    const jsa = findJsa(value);
+    const ref = !header.HSE_WorkReference_ID && refOf(jsa);
+    setHeader((h) => ({ ...h, HSE_JSA_ID: value, ...(ref && { HSE_WorkReference_ID: ref }) }));
+    if (!jsa) return;
+    if (ref) await fillFromWorkReference(ref);
+    setHeader((h) => (String(h.HSE_JSA_ID) !== String(value) ? h : { ...h,
+      WorkLocation: h.WorkLocation || jsa.WorkLocation || '', Description: h.Description || jsa.Description || '' }));
+  }
+
   const change = (field, value) => {
-    setHeader((h) => ({ ...h, [field]: value }));
-    if (field === 'HSE_WorkReference_ID') fillFromWorkReference(value);
+    if (field === 'HSE_JSA_ID') { pickJsa(value); return; }
+    const isRef = field === 'HSE_WorkReference_ID';
+    // Lepaskan JSA milik Work Reference lain
+    setHeader((h) => ({ ...h, [field]: value,
+      ...(isRef && h.HSE_JSA_ID && String(refOf(findJsa(h.HSE_JSA_ID))) !== String(value) && { HSE_JSA_ID: '' }) }));
+    if (isRef) fillFromWorkReference(value);
   };
+
+  const jsas = withCurrent(options.jsaList
+    .filter((j) => !header.HSE_WorkReference_ID || String(refOf(j)) === String(header.HSE_WorkReference_ID))
+    .map(option), header.HSE_JSA_ID, doc?.HSE_JSA_ID?.identifier);
 
   function headerBody() {
     const body = {};
@@ -96,7 +119,9 @@ export default function usePermitDocument() {
       await save('hse_permit', permitId, { IsWorkAreaChecked: !!header[AFTER_SUBMIT[0]], ClosureNote: toApi(header.ClosureNote ?? '', 'text') });
     }
     // Dokumen baru belum punya baris; checklist & equipment dibuat server dari template
-    if (doc) await saveRows(permitId, status, fkId(doc.AD_Org_ID));
+    // JSA diganti: server menyusun ulang item JSA, jadi editan baris JSA lama tidak dikirim
+    const jsaChanged = !!doc && headerOpen && String(fkId(doc.HSE_JSA_ID) ?? '') !== String(header.HSE_JSA_ID ?? '');
+    if (doc) await saveRows(permitId, status, fkId(doc.AD_Org_ID), jsaChanged);
     return permitId;
   }
 
@@ -147,5 +172,5 @@ export default function usePermitDocument() {
 
   const openDoc = (value) => { setMessage(null); navigate(value ? `/permit/${value}` : '/permit'); };
 
-  return { id, doc, header, options, busy: busy || filling, message, status, headerOpen, closureOpen, showMissing, rows, change, openDoc, run, changeStatus, closePermit, showError, patchRow, addRow, dropRow };
+  return { id, doc, header, options: { ...options, jsas }, busy: busy || filling, message, status, headerOpen, closureOpen, showMissing, rows, change, openDoc, run, changeStatus, closePermit, showError, patchRow, addRow, dropRow };
 }

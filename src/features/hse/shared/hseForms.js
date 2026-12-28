@@ -39,6 +39,19 @@ export const FORMS = {
       ['Description', 'Uraian kejadian', 'textarea', true], ['ImmediateAction', 'Tindakan segera', 'textarea'],
     ],
   },
+  jsa: {
+    title: 'JSA', table: 'hse_jsa', path: '/hse/jsa', defaults: {},
+    fields: [
+      ['DateDoc', 'Tanggal dokumen', 'date', true], ['Name', 'Nama', 'text', true],
+      ['HSE_WorkReference_ID', 'Work reference', 'ref', true, 'refs'], ['WorkSupervisor_ID', 'Pengawas kerja', 'ref', true, 'users'],
+      ['WorkLocation', 'Lokasi kerja', 'text', true], ['Description', 'Uraian pekerjaan', 'textarea'],
+      ['PPE', 'APD', 'textarea'], ['EmergencyPlan', 'Rencana darurat', 'textarea'], ['StatusNote', 'Catatan status', 'text'],
+    ],
+    get lines() {
+      const extra = [['PIC_ID', 'PIC', 'ref', false, 'users'], ['DueDate', 'Batas waktu', 'date']];
+      return this.cache ||= { table: 'hse_jsaline', parent: 'HSE_JSA_ID', fields: [...FORMS.hira.lines.fields, ...extra] };
+    },
+  },
   hira: {
     title: 'HIRA', table: 'hse_hira', path: '/hse/hira', defaults: {},
     fields: [

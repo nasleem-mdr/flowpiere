@@ -36,6 +36,8 @@ function personnelBody(row) {
 }
 
 const tabBody = (cols, row) => Object.fromEntries(cols.flatMap(([f, , t]) => {
+  // Source diisi server; item JSA hanya boleh dicentang atau diberi catatan
+  if (t === 'source' || (row.ChecklistSource === 'JS' && !['IsChecked', 'Note'].includes(f))) return [];
   // Lookup: kirim id bila dipilih, -1 untuk melepas unit, lewati bila memang kosong
   if (t === 'equipment') return row[f] ? [[f, Number(row[f])]] : row.hadUnit ? [[f, -1]] : [];
   if (t === 'category') return row[f] ? [[f, Number(row[f])]] : row.hadCategory ? [[f, -1]] : [];
@@ -71,11 +73,11 @@ export default function usePermitRows() {
     setRows((s) => ({ ...s, [tab]: s[tab].filter((r) => r.key !== row.key) }));
   };
 
-  async function saveRows(permitId, status, orgId) {
+  async function saveRows(permitId, status, orgId, jsaChanged) {
     for (const d of deleted) await remove(DETAIL_TABS[d.tab].table, d.id);
     for (const [key, { table, cols, open }] of Object.entries(DETAIL_TABS)) {
       if (!open.includes(status)) continue;
-      for (const row of rows[key].filter((r) => r.dirty)) {
+      for (const row of rows[key].filter((r) => r.dirty && !(jsaChanged && r.id && r.ChecklistSource === 'JS'))) {
         const body = key === 'personnel' ? personnelBody(row) : tabBody(cols, row);
         if (!row.id) Object.assign(body, { HSE_Permit_ID: permitId, AD_Org_ID: orgId });
         await save(table, row.id, body);

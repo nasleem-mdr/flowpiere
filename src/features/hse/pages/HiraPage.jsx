@@ -44,8 +44,10 @@ function useFillHeight() {
   return [ref, height];
 }
 
-export default function HiraPage() {
-  const form = useHseDocument('hira');
+const HIRA_TEXT = 'Identifikasi potensi bahaya di tempat kerja, menilai tingkat risikonya, lalu menentukan langkah pengendalian sebelum terjadi kecelakaan atau penyakit akibat kerja.';
+
+export default function HiraPage({ kind = 'hira', heading = 'Dokumen HIRA', text = HIRA_TEXT }) {
+  const form = useHseDocument(kind);
   const { title, fields, id, doc, header, options, busy, open, linesOpen, approved, message, change, openDoc, run } = form;
   const confirm = useConfirmAction(form);
   const [pageRef, pageHeight] = useFillHeight();
@@ -58,8 +60,8 @@ export default function HiraPage() {
       <div className="permit-wrap" style={{ display: 'block', height: 'auto', maxHeight: 'none', overflow: 'visible' }}>
         <div className="border-2 border-cyan-300 bg-white" style={{ height: 'auto', maxHeight: 'none' }}>
           <SheetHeader
-            title="Dokumen HIRA"
-            text="Identifikasi potensi bahaya di tempat kerja, menilai tingkat risikonya, lalu menentukan langkah pengendalian sebelum terjadi kecelakaan atau penyakit akibat kerja."
+            title={heading}
+            text={text}
           />
 
           <div className="flex flex-wrap items-center justify-end gap-3 border-y-2 border-cyan-300" style={toolbarStyle}>
@@ -73,7 +75,7 @@ export default function HiraPage() {
             <div className="w-full sm:w-auto" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
               {approved ? (
                 <>
-                  <button type="button" className={actionCls} style={buttonStyle} disabled={busy} onClick={confirm.askRevise}>Revisi</button>
+                  {kind === 'hira' && <button type="button" className={actionCls} style={buttonStyle} disabled={busy} onClick={confirm.askRevise}>Revisi</button>}
                   <button type="button" className={actionCls} style={buttonStyle} disabled={busy} onClick={confirm.askClose}>Tutup</button>
                 </>
               ) : (

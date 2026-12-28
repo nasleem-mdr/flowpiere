@@ -46,6 +46,8 @@ export const WINDOW_ACCESS_MAP = {
   hseManHours:             null,
   hseWorkReference:        null,
   hseSeo:                  null,
+  hseIncident:             null,
+  hseJsa:                  null,
   hseHira:                 null,
   hseRiskSetup:            null,
   requisitionList:         null, 
