@@ -1,4 +1,5 @@
 // src/features/master/user/pages/UserManagement.jsx
+import ErrorModal from "@/shared/components/ErrorModal";
 import React, { useState, useEffect } from "react";
 import { PageHeader } from "@/shared/components";
 import ConfirmModal from "@/features/master/product/components/ConfirmModal";
@@ -117,6 +118,7 @@ const UserManagement = () => {
                 onSavePassword={um.savePassword}
             />
 
+            <ErrorModal error={um.errorBox} onClose={um.clearError} />
             <ConfirmModal
                 isOpen={um.confirm.isOpen}
                 title="Hapus User"

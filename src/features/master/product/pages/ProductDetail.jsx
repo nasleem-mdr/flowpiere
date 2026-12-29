@@ -24,6 +24,8 @@ import useUOMConversionSubmit, {
     readDivideRate,
 } from '@/features/master/product/hooks/useUOMConversionSubmit';
 import SuccessModal from '@/features/master/product/components/SuccessModal';
+import ErrorModal from '@/shared/components/ErrorModal';
+import { errorInfo } from '@/shared/utils/idempiereError';
 import ConfirmModal from '@/features/master/product/components/ConfirmModal';
 import SearchSelectModal from '@/features/master/product/components/SearchSelectModal';
 import {
@@ -203,6 +205,8 @@ function ProductDetail() {
     const [isVerifyingBom, setIsVerifyingBom] = useState(false);
 
     const [successModal, setSuccessModal] = useState({ isOpen: false, message: "" });
+    const [errorBox, setErrorBox] = useState(null);
+    const showError = (title, message, err) => setErrorBox(errorInfo(title, err, message));
     const showSuccess = (message) => setSuccessModal({ isOpen: true, message });
 
     const [confirmModal, setConfirmModal] = useState({
@@ -575,7 +579,7 @@ function ProductDetail() {
     const handleSaveAll = async () => {
         const missing = validateProductForm();
         if (missing.length > 0) {
-            alert(`Mohon lengkapi terlebih dahulu:\n- ${missing.join("\n- ")}`);
+            showError('Data belum lengkap', `- ${missing.join("\n- ")}`);
             return;
         }
 
@@ -724,7 +728,7 @@ function ProductDetail() {
                 showSuccess("Data produk beserta Vendor Pricing, Sales Price" + (form.IsBOM ? " & BOM" : "") + " berhasil disimpan.");
             }
 
-            if (uomWarning) alert(uomWarning);
+            if (uomWarning) showError('UOM Conversion gagal disimpan', uomWarning);
         } catch (err) {
             console.error("Gagal menyimpan produk:", err);
             let message = parseIdempiereError(err);
@@ -736,7 +740,7 @@ function ProductDetail() {
                     ? `\nProduk sempat berhasil dibuat (Product ID: ${err.partial.productId}) sebelum gagal. Buka lagi lewat menu Edit Produk untuk melanjutkan/melengkapi Vendor Pricing, Sales Price & BOM-nya.`
                     : `\nData M_Product induk sudah tersimpan — hanya sebagian baris Vendor Pricing/Sales Price/BOM yang gagal diproses.`;
             }
-            alert(`Gagal menyimpan produk.\n\n${message}`);
+            showError('Gagal menyimpan produk', message, err);
 
             // PENTING: saveProductWithLines mengirim tiap baris sebagai REST
             // call terpisah (bukan satu transaksi DB), jadi kalau gagal di
@@ -777,11 +781,11 @@ function ProductDetail() {
     // setelah sukses produk & BOM di-fetch ulang.
     const handleVerifyBom = async () => {
         if (isNew || !id) {
-            alert("Simpan produk & BOM-nya terlebih dahulu sebelum menjalankan Verify BOM Structure.");
+            showError('Belum bisa diverifikasi', "Simpan produk & BOM-nya terlebih dahulu sebelum menjalankan Verify BOM Structure.");
             return;
         }
         if (isEditing) {
-            alert("Simpan dulu perubahan yang sedang diedit sebelum menjalankan Verify BOM Structure (proses ini bekerja pada data yang sudah tersimpan di server).");
+            showError('Belum bisa diverifikasi', "Simpan dulu perubahan yang sedang diedit sebelum menjalankan Verify BOM Structure (proses ini bekerja pada data yang sudah tersimpan di server).");
             return;
         }
         setIsVerifyingBom(true);
@@ -806,7 +810,7 @@ function ProductDetail() {
             await Promise.all([fetchProduct(), fetchBom()]);
         } catch (err) {
             console.error("Gagal menjalankan Verify BOM Structure:", err);
-            alert(`Gagal menjalankan Verify BOM Structure.\n\n${parseIdempiereError(err)}`);
+            showError('Verify BOM Structure gagal', parseIdempiereError(err), err);
         } finally {
             setIsVerifyingBom(false);
         }
@@ -1076,7 +1080,7 @@ function ProductDetail() {
                     await fetchProductImages();
                 } catch (err) {
                     console.error("Gagal menghapus gambar produk:", err);
-                    alert(`Gagal menghapus gambar.\n${err.message || ""}`);
+                    showError('Gagal menghapus gambar', null, err);
                 } finally {
                     setIsDeletingImages(false);
                 }
@@ -1831,6 +1835,7 @@ function ProductDetail() {
                 excludeIds={excludedUomTargetIds}
             />
 
+            <ErrorModal error={errorBox} onClose={() => setErrorBox(null)} />
             <SuccessModal
                 isOpen={successModal.isOpen}
                 message={successModal.message}

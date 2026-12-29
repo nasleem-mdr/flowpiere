@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import '@/css/PermitContainer.css';
 import '@/css/RiskSetup.css';
-import SheetHeader from '../shared/components/SheetHeader';
+import '@/css/HseDashboard.css';
+import '@/css/ManHours.css';
+import '@/css/RoleSetup.css';
+import RoleSetupTab from '../shared/components/RoleSetupTab';
 import ConfirmModal from '../shared/components/ConfirmModal';
 import IconButton from '../shared/components/IconButton';
 import { fieldCls, fieldStyle } from '../shared/components/PermitHeaderForm';
@@ -14,7 +17,7 @@ const actionCls = 'min-w-32 text-sm uppercase hover:brightness-125 disabled:curs
 const actionStyle = { padding: '10px 24px', background: '#171717', color: '#ffffff', borderRadius: 8 };
 const sidePadding = 'clamp(16px, 4vw, 56px)';
 
-export default function RiskSetupPage() {
+function RiskTab() {
   const data = useRiskSetup();
   const [org, setOrg] = useState('0');
   const [index, setIndex] = useState(0);
@@ -48,7 +51,14 @@ export default function RiskSetupPage() {
   return (
     <div ref={pageRef} className="permit-page rs-page bg-slate-50 text-neutral-900" style={{ height, overflowY: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
-        <SheetHeader title="Pengaturan Risiko" text="Tentukan rentang skor tiap Risk Level, lalu buat Risk Matrix dari Likelihood × Severity." />
+        <div className="mh-page" style={{ minHeight: 0, overflow: 'visible' }}>
+          <header className="mh-top">
+            <div className="mh-title">
+              <h1>Risk Setup</h1>
+              <p>Rentang skor Risk Level dan Risk Matrix</p>
+            </div>
+          </header>
+        </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-y-2 border-cyan-300" style={{ padding: `16px ${sidePadding}` }}>
           <div className="mr-auto flex items-center gap-2">
@@ -109,6 +119,24 @@ export default function RiskSetupPage() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => { setConfirming(false); data.generate(Number(size.likelihood), Number(size.severity)); }}
       />
+    </div>
+  );
+}
+
+const TABS = [['risk', 'Risk Setup'], ['role', 'Role Setup']];
+
+export default function RiskSetupPage() {
+  const [tab, setTab] = useState('risk');
+  return (
+    <div style={{ height: '100%', overflowY: 'auto' }}>
+      <nav className="mh-tabs" role="tablist">
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
+        ))}
+      </nav>
+      {/* Tab risk tetap terpasang agar isian yang belum disimpan tidak hilang */}
+      <div hidden={tab !== 'risk'}><RiskTab /></div>
+      {tab === 'role' && <RoleSetupTab />}
     </div>
   );
 }

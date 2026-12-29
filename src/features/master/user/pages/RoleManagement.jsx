@@ -1,4 +1,5 @@
 // src/features/master/user/pages/RoleManagement.jsx
+import ErrorModal from "@/shared/components/ErrorModal";
 import React, { useState, useEffect } from "react";
 import { PageHeader } from "@/shared/components";
 import ConfirmModal from "@/features/master/product/components/ConfirmModal";
@@ -104,6 +105,7 @@ const RoleManagement = () => {
                 onClose={rm.closeModal}
             />
 
+            <ErrorModal error={rm.errorBox} onClose={rm.clearError} />
             <ConfirmModal
                 isOpen={rm.confirm.isOpen}
                 title="Hapus Role"

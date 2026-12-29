@@ -5,6 +5,8 @@ import AsyncSelect from 'react-select/async';
 import { idempiereApi } from '@/api/idempiereApi';
 import useBusinessPartnerDetailSubmit, { parseIdempiereError } from '@/features/master/partner/hooks/useBusinessPartnerDetailSubmit';
 import SuccessModal from '@/features/master/product/components/SuccessModal';
+import ErrorModal from '@/shared/components/ErrorModal';
+import { errorInfo } from '@/shared/utils/idempiereError';
 import ConfirmModal from '@/features/master/product/components/ConfirmModal';
 import { ArrowLeftIcon, VerifyIcon, SaveIcon, TrashIcon } from '@/shared/components/icon';
 import '@/css/PartnerDetail.css';
@@ -67,6 +69,8 @@ function BusinessPartnerDetail() {
     const { isSaving, saveBPartnerWithLocations } = useBusinessPartnerDetailSubmit(idempiereApi);
 
     const [successModal, setSuccessModal] = useState({ isOpen: false, message: "" });
+    const [errorBox, setErrorBox] = useState(null);
+    const showError = (title, message, err) => setErrorBox(errorInfo(title, err, message));
     const showSuccess = (message) => setSuccessModal({ isOpen: true, message });
 
     const [confirmDeleteLine, setConfirmDeleteLine] = useState(null);
@@ -271,13 +275,13 @@ function BusinessPartnerDetail() {
     const handleSaveAll = async () => {
         const missing = validateBpartnerForm();
         if (missing.length > 0) {
-            alert(`Field berikut wajib diisi terlebih dahulu:\n- ${missing.join("\n- ")}`);
+            showError('Data belum lengkap', `- ${missing.join("\n- ")}`);
             return;
         }
 
         const lineProblems = validateLocationLines();
         if (lineProblems.length > 0) {
-            alert(`Perbaiki dulu baris alamat berikut:\n- ${lineProblems.join("\n- ")}`);
+            showError('Perbaiki baris alamat', `- ${lineProblems.join("\n- ")}`);
             return;
         }
 
@@ -362,7 +366,7 @@ function BusinessPartnerDetail() {
                     ? `\nBusiness Partner sempat berhasil dibuat (BP ID: ${err.partial.bpartnerId}) sebelum gagal. Buka lagi lewat menu Edit untuk melanjutkan/melengkapi alamatnya.`
                     : `\nData C_BPartner induk sudah tersimpan — hanya sebagian baris alamat yang gagal diproses.`;
             }
-            alert(`Gagal menyimpan Business Partner.\n\n${message}`);
+            showError('Gagal menyimpan Business Partner', message, err);
         }
     };
 
@@ -752,6 +756,7 @@ function BusinessPartnerDetail() {
                 </div>
             </div>
 
+            <ErrorModal error={errorBox} onClose={() => setErrorBox(null)} />
             <SuccessModal
                 isOpen={successModal.isOpen}
                 message={successModal.message}

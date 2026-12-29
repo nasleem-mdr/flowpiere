@@ -3,6 +3,7 @@
 //
 // CATATAN: Password diisi saat CREATE. Untuk user existing, password diganti lewat
 // savePassword (aksi terpisah dari saveModal) — tidak ikut terkirim saat Simpan Perubahan.
+import { errorInfo } from "@/shared/utils/idempiereError";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { fkId } from "@/api/idempiereApi";
 import { EMPTY_USER_FORM, EMPTY_PASSWORD_FORM } from "./userConstants";
@@ -119,6 +120,9 @@ export default function useUserManagement() {
         return opts;
     }, [users, modal?.id, modal?.form?.supervisorId]);
     // ── Modal: buka / tutup / ubah ──────────────────────────────────────
+    const [errorBox, setErrorBox] = useState(null);
+    const clearError = useCallback(() => setErrorBox(null), []);
+
     const openCreate = () => { setFormError(null); resetPw(); setModal(emptyModal()); };
 
     const openEdit = async (user) => {
@@ -144,7 +148,7 @@ export default function useUserManagement() {
                 origSupervisorId: supId,          // ← nilai asli, di level modal (bukan di form)
             });
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal memuat data user untuk edit: ${err.message}` });
+            setErrorBox(errorInfo(`Gagal memuat data user untuk edit`, err));
         } finally {
             setLoadingEditId(null);
         }
@@ -206,11 +210,12 @@ export default function useUserManagement() {
             await fetchUsers();
             setModal(null);
             resetPw();
+            if (roleErrors.length) setErrorBox({ title: 'Sebagian role gagal disimpan', message: `- ${roleErrors.join('\n- ')}` });
             setNotice(roleErrors.length
                 ? { type: "warn", text: `User "${form.name}" tersimpan, tapi ada ${roleErrors.length} role yang gagal disinkronkan:\n• ${roleErrors.join("\n• ")}` }
                 : { type: "success", text: mode === "create" ? `User "${form.name}" berhasil dibuat (AD_User_ID: ${userId}).` : `User "${form.name}" berhasil diperbarui.` });
         } catch (err) {
-            setFormError(err.message);
+            setErrorBox(errorInfo('Gagal menyimpan user', err));
         } finally {
             setSaving(false);
         }
@@ -231,7 +236,7 @@ export default function useUserManagement() {
             setPwForm({ ...EMPTY_PASSWORD_FORM });
             setPwResult({ type: "success", text: `Password user "${modal.form.name}" berhasil diganti.` });
         } catch (err) {
-            setPwResult({ type: "error", text: err.message });
+            setErrorBox(errorInfo('Gagal mengganti password', err));
         } finally {
             setPwSaving(false);
         }
@@ -249,7 +254,7 @@ export default function useUserManagement() {
             await fetchUsers();
             setNotice({ type: "success", text: `User "${user.name}" berhasil dihapus.` });
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal menghapus user "${user.name}": ${err.message}\nAlternatif aman: gunakan tombol Nonaktifkan.` });
+            setErrorBox(errorInfo(`Gagal menghapus user "${user.name}"`, err));
         } finally {
             setDeleting(false);
         }
@@ -262,13 +267,13 @@ export default function useUserManagement() {
             await updateUser(user.id, { IsActive: !user.isActive });
             await fetchUsers();
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal mengubah status user "${user.name}": ${err.message}` });
+            setErrorBox(errorInfo(`Gagal mengubah status user "${user.name}"`, err));
         } finally {
             setTogglingId(null);
         }
     };
 
-    return {
+    return { errorBox, clearError,
         // data
         roles, rolesLoading, roleNameById, userNameById, users, filteredUsers, usersLoading, supervisorOptions,
         // pencarian

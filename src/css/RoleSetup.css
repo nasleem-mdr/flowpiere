@@ -1,0 +1,8 @@
+
+.rl-section { flex-shrink: 0; padding: 12px 24px; overflow-x: auto; }
+.rl-section h2 { margin: 0 0 8px; font-size: 15px; text-transform: uppercase; }
+.rl-section table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+.rl-section :is(th, td) { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
+.rl-section select { width: 100%; min-height: 34px; padding: 0 8px; border: 1px solid #0ff; border-radius: 2px; background: #fff; color: #1a1a1a; }
+.rl-actions { white-space: nowrap; }
+.rl-actions .mh-btn { margin-right: 6px; }

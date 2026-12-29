@@ -1,5 +1,6 @@
 // src/features/master/user/hooks/useRoleManagement.js
 // Seluruh state & logika bisnis Manajemen Role. UI hanya memakai return value hook ini.
+import { errorInfo } from "@/shared/utils/idempiereError";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { ACCESS_DEFS, EMPTY_FORM, APP_WINDOWS, listValue, isTrue } from "./roleConstants";
 import {
@@ -102,6 +103,9 @@ export default function useRoleManagement() {
     }), [refs]);
 
     // ── Modal: buka / tutup / ubah ──────────────────────────────────────
+    const [errorBox, setErrorBox] = useState(null);
+    const clearError = useCallback(() => setErrorBox(null), []);
+
     const openCreate = () => { setFormError(null); setModal(emptyModal()); };
 
     const openEdit = async (role) => {
@@ -135,7 +139,7 @@ export default function useRoleManagement() {
                 records: { org: toMap(orgAcc), window: toMap(winAcc), form: toMap(formAcc) },
             });
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal memuat data role untuk edit: ${err.message}` });
+            setErrorBox(errorInfo(`Gagal memuat data role untuk edit`, err));
         } finally {
             setLoadingEditId(null);
         }
@@ -184,11 +188,12 @@ export default function useRoleManagement() {
 
             await fetchRoles();
             setModal(null);
+            if (accessErrors.length) setErrorBox({ title: 'Sebagian akses gagal disimpan', message: `- ${accessErrors.join('\n- ')}` });
             setNotice(accessErrors.length
                 ? { type: "warn", text: `Role "${form.name}" tersimpan, tapi ada ${accessErrors.length} akses yang gagal disinkronkan:\n• ${accessErrors.join("\n• ")}` }
                 : { type: "success", text: mode === "create" ? `Role "${form.name}" berhasil dibuat (AD_Role_ID: ${roleId}).` : `Role "${form.name}" berhasil diperbarui.` });
         } catch (err) {
-            setFormError(err.message);
+            setErrorBox(errorInfo('Gagal menyimpan role', err));
         } finally {
             setSaving(false);
         }
@@ -206,7 +211,7 @@ export default function useRoleManagement() {
             await fetchRoles();
             setNotice({ type: "success", text: `Role "${role.name}" berhasil dihapus.` });
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal menghapus role "${role.name}": ${err.message}\nKemungkinan role masih dipakai user / punya record akses. Alternatif aman: Nonaktifkan.` });
+            setErrorBox(errorInfo(`Gagal menghapus role "${role.name}"`, err));
         } finally {
             setDeleting(false);
         }
@@ -219,13 +224,13 @@ export default function useRoleManagement() {
             await updateRole(role.id, { IsActive: !role.isActive });
             await fetchRoles();
         } catch (err) {
-            setNotice({ type: "error", text: `Gagal mengubah status role "${role.name}": ${err.message}` });
+            setErrorBox(errorInfo(`Gagal mengubah status role "${role.name}"`, err));
         } finally {
             setTogglingId(null);
         }
     };
 
-    return {
+    return { errorBox, clearError,
         // data
         roles, rolesLoading, refs, loadingRefs,
         // modal

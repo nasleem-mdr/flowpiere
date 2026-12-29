@@ -20,11 +20,13 @@ export async function idempiereApi(url, options = {}) {
       window.dispatchEvent(new CustomEvent('session-expired'));
     }
     let msg = `HTTP ${res.status}`;
+    let title;
     try {
       const d = await res.json();
-      msg = d.message || d.Message || d.detail || msg;
+      title = d.title;
+      msg = d.message || d.Message || d.detail || d.title || msg;
     } catch (_) {}
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { status: res.status, title });
   }
 
   // Sebagian endpoint (mis. POST .../attachments) balas 200/201 dengan body

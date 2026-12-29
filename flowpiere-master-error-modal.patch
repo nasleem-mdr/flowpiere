@@ -1,0 +1,418 @@
+diff --git a/src/api/idempiereApi.jsx b/src/api/idempiereApi.jsx
+index 34cabe87..11ef90e5 100644
+--- a/src/api/idempiereApi.jsx
++++ b/src/api/idempiereApi.jsx
+@@ -20,11 +20,13 @@ export async function idempiereApi(url, options = {}) {
+       window.dispatchEvent(new CustomEvent('session-expired'));
+     }
+     let msg = `HTTP ${res.status}`;
++    let title;
+     try {
+       const d = await res.json();
+-      msg = d.message || d.Message || d.detail || msg;
++      title = d.title;
++      msg = d.message || d.Message || d.detail || d.title || msg;
+     } catch (_) {}
+-    throw new Error(msg);
++    throw Object.assign(new Error(msg), { status: res.status, title });
+   }
+ 
+   // Sebagian endpoint (mis. POST .../attachments) balas 200/201 dengan body
+diff --git a/src/features/master/partner/pages/BusinessPartnerDetail.jsx b/src/features/master/partner/pages/BusinessPartnerDetail.jsx
+index 1f15bb61..200f50dd 100755
+--- a/src/features/master/partner/pages/BusinessPartnerDetail.jsx
++++ b/src/features/master/partner/pages/BusinessPartnerDetail.jsx
+@@ -5,6 +5,8 @@ import AsyncSelect from 'react-select/async';
+ import { idempiereApi } from '@/api/idempiereApi';
+ import useBusinessPartnerDetailSubmit, { parseIdempiereError } from '@/features/master/partner/hooks/useBusinessPartnerDetailSubmit';
+ import SuccessModal from '@/features/master/product/components/SuccessModal';
++import ErrorModal from '@/shared/components/ErrorModal';
++import { errorInfo } from '@/shared/utils/idempiereError';
+ import ConfirmModal from '@/features/master/product/components/ConfirmModal';
+ import { ArrowLeftIcon, VerifyIcon, SaveIcon, TrashIcon } from '@/shared/components/icon';
+ import '@/css/PartnerDetail.css';
+@@ -67,6 +69,8 @@ function BusinessPartnerDetail() {
+     const { isSaving, saveBPartnerWithLocations } = useBusinessPartnerDetailSubmit(idempiereApi);
+ 
+     const [successModal, setSuccessModal] = useState({ isOpen: false, message: "" });
++    const [errorBox, setErrorBox] = useState(null);
++    const showError = (title, message, err) => setErrorBox(errorInfo(title, err, message));
+     const showSuccess = (message) => setSuccessModal({ isOpen: true, message });
+ 
+     const [confirmDeleteLine, setConfirmDeleteLine] = useState(null);
+@@ -271,13 +275,13 @@ function BusinessPartnerDetail() {
+     const handleSaveAll = async () => {
+         const missing = validateBpartnerForm();
+         if (missing.length > 0) {
+-            alert(`Field berikut wajib diisi terlebih dahulu:\n- ${missing.join("\n- ")}`);
++            showError('Data belum lengkap', `- ${missing.join("\n- ")}`);
+             return;
+         }
+ 
+         const lineProblems = validateLocationLines();
+         if (lineProblems.length > 0) {
+-            alert(`Perbaiki dulu baris alamat berikut:\n- ${lineProblems.join("\n- ")}`);
++            showError('Perbaiki baris alamat', `- ${lineProblems.join("\n- ")}`);
+             return;
+         }
+ 
+@@ -362,7 +366,7 @@ function BusinessPartnerDetail() {
+                     ? `\nBusiness Partner sempat berhasil dibuat (BP ID: ${err.partial.bpartnerId}) sebelum gagal. Buka lagi lewat menu Edit untuk melanjutkan/melengkapi alamatnya.`
+                     : `\nData C_BPartner induk sudah tersimpan — hanya sebagian baris alamat yang gagal diproses.`;
+             }
+-            alert(`Gagal menyimpan Business Partner.\n\n${message}`);
++            showError('Gagal menyimpan Business Partner', message, err);
+         }
+     };
+ 
+@@ -752,6 +756,7 @@ function BusinessPartnerDetail() {
+                 </div>
+             </div>
+ 
++            <ErrorModal error={errorBox} onClose={() => setErrorBox(null)} />
+             <SuccessModal
+                 isOpen={successModal.isOpen}
+                 message={successModal.message}
+diff --git a/src/features/master/product/pages/ProductDetail.jsx b/src/features/master/product/pages/ProductDetail.jsx
+index 60c7a9b4..c4b41912 100644
+--- a/src/features/master/product/pages/ProductDetail.jsx
++++ b/src/features/master/product/pages/ProductDetail.jsx
+@@ -24,6 +24,8 @@ import useUOMConversionSubmit, {
+     readDivideRate,
+ } from '@/features/master/product/hooks/useUOMConversionSubmit';
+ import SuccessModal from '@/features/master/product/components/SuccessModal';
++import ErrorModal from '@/shared/components/ErrorModal';
++import { errorInfo } from '@/shared/utils/idempiereError';
+ import ConfirmModal from '@/features/master/product/components/ConfirmModal';
+ import SearchSelectModal from '@/features/master/product/components/SearchSelectModal';
+ import {
+@@ -203,6 +205,8 @@ function ProductDetail() {
+     const [isVerifyingBom, setIsVerifyingBom] = useState(false);
+ 
+     const [successModal, setSuccessModal] = useState({ isOpen: false, message: "" });
++    const [errorBox, setErrorBox] = useState(null);
++    const showError = (title, message, err) => setErrorBox(errorInfo(title, err, message));
+     const showSuccess = (message) => setSuccessModal({ isOpen: true, message });
+ 
+     const [confirmModal, setConfirmModal] = useState({
+@@ -575,7 +579,7 @@ function ProductDetail() {
+     const handleSaveAll = async () => {
+         const missing = validateProductForm();
+         if (missing.length > 0) {
+-            alert(`Mohon lengkapi terlebih dahulu:\n- ${missing.join("\n- ")}`);
++            showError('Data belum lengkap', `- ${missing.join("\n- ")}`);
+             return;
+         }
+ 
+@@ -724,7 +728,7 @@ function ProductDetail() {
+                 showSuccess("Data produk beserta Vendor Pricing, Sales Price" + (form.IsBOM ? " & BOM" : "") + " berhasil disimpan.");
+             }
+ 
+-            if (uomWarning) alert(uomWarning);
++            if (uomWarning) showError('UOM Conversion gagal disimpan', uomWarning);
+         } catch (err) {
+             console.error("Gagal menyimpan produk:", err);
+             let message = parseIdempiereError(err);
+@@ -736,7 +740,7 @@ function ProductDetail() {
+                     ? `\nProduk sempat berhasil dibuat (Product ID: ${err.partial.productId}) sebelum gagal. Buka lagi lewat menu Edit Produk untuk melanjutkan/melengkapi Vendor Pricing, Sales Price & BOM-nya.`
+                     : `\nData M_Product induk sudah tersimpan — hanya sebagian baris Vendor Pricing/Sales Price/BOM yang gagal diproses.`;
+             }
+-            alert(`Gagal menyimpan produk.\n\n${message}`);
++            showError('Gagal menyimpan produk', message, err);
+ 
+             // PENTING: saveProductWithLines mengirim tiap baris sebagai REST
+             // call terpisah (bukan satu transaksi DB), jadi kalau gagal di
+@@ -777,11 +781,11 @@ function ProductDetail() {
+     // setelah sukses produk & BOM di-fetch ulang.
+     const handleVerifyBom = async () => {
+         if (isNew || !id) {
+-            alert("Simpan produk & BOM-nya terlebih dahulu sebelum menjalankan Verify BOM Structure.");
++            showError('Belum bisa diverifikasi', "Simpan produk & BOM-nya terlebih dahulu sebelum menjalankan Verify BOM Structure.");
+             return;
+         }
+         if (isEditing) {
+-            alert("Simpan dulu perubahan yang sedang diedit sebelum menjalankan Verify BOM Structure (proses ini bekerja pada data yang sudah tersimpan di server).");
++            showError('Belum bisa diverifikasi', "Simpan dulu perubahan yang sedang diedit sebelum menjalankan Verify BOM Structure (proses ini bekerja pada data yang sudah tersimpan di server).");
+             return;
+         }
+         setIsVerifyingBom(true);
+@@ -806,7 +810,7 @@ function ProductDetail() {
+             await Promise.all([fetchProduct(), fetchBom()]);
+         } catch (err) {
+             console.error("Gagal menjalankan Verify BOM Structure:", err);
+-            alert(`Gagal menjalankan Verify BOM Structure.\n\n${parseIdempiereError(err)}`);
++            showError('Verify BOM Structure gagal', parseIdempiereError(err), err);
+         } finally {
+             setIsVerifyingBom(false);
+         }
+@@ -1076,7 +1080,7 @@ function ProductDetail() {
+                     await fetchProductImages();
+                 } catch (err) {
+                     console.error("Gagal menghapus gambar produk:", err);
+-                    alert(`Gagal menghapus gambar.\n${err.message || ""}`);
++                    showError('Gagal menghapus gambar', null, err);
+                 } finally {
+                     setIsDeletingImages(false);
+                 }
+@@ -1831,6 +1835,7 @@ function ProductDetail() {
+                 excludeIds={excludedUomTargetIds}
+             />
+ 
++            <ErrorModal error={errorBox} onClose={() => setErrorBox(null)} />
+             <SuccessModal
+                 isOpen={successModal.isOpen}
+                 message={successModal.message}
+diff --git a/src/features/master/user/hooks/useRoleManagement.js b/src/features/master/user/hooks/useRoleManagement.js
+index 042d3db3..43eca62d 100644
+--- a/src/features/master/user/hooks/useRoleManagement.js
++++ b/src/features/master/user/hooks/useRoleManagement.js
+@@ -1,5 +1,6 @@
+ // src/features/master/user/hooks/useRoleManagement.js
+ // Seluruh state & logika bisnis Manajemen Role. UI hanya memakai return value hook ini.
++import { errorInfo } from "@/shared/utils/idempiereError";
+ import { useState, useEffect, useCallback, useMemo } from "react";
+ import { ACCESS_DEFS, EMPTY_FORM, APP_WINDOWS, listValue, isTrue } from "./roleConstants";
+ import {
+@@ -102,6 +103,9 @@ export default function useRoleManagement() {
+     }), [refs]);
+ 
+     // ── Modal: buka / tutup / ubah ──────────────────────────────────────
++    const [errorBox, setErrorBox] = useState(null);
++    const clearError = useCallback(() => setErrorBox(null), []);
++
+     const openCreate = () => { setFormError(null); setModal(emptyModal()); };
+ 
+     const openEdit = async (role) => {
+@@ -135,7 +139,7 @@ export default function useRoleManagement() {
+                 records: { org: toMap(orgAcc), window: toMap(winAcc), form: toMap(formAcc) },
+             });
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal memuat data role untuk edit: ${err.message}` });
++            setErrorBox(errorInfo(`Gagal memuat data role untuk edit`, err));
+         } finally {
+             setLoadingEditId(null);
+         }
+@@ -184,11 +188,12 @@ export default function useRoleManagement() {
+ 
+             await fetchRoles();
+             setModal(null);
++            if (accessErrors.length) setErrorBox({ title: 'Sebagian akses gagal disimpan', message: `- ${accessErrors.join('\n- ')}` });
+             setNotice(accessErrors.length
+                 ? { type: "warn", text: `Role "${form.name}" tersimpan, tapi ada ${accessErrors.length} akses yang gagal disinkronkan:\n• ${accessErrors.join("\n• ")}` }
+                 : { type: "success", text: mode === "create" ? `Role "${form.name}" berhasil dibuat (AD_Role_ID: ${roleId}).` : `Role "${form.name}" berhasil diperbarui.` });
+         } catch (err) {
+-            setFormError(err.message);
++            setErrorBox(errorInfo('Gagal menyimpan role', err));
+         } finally {
+             setSaving(false);
+         }
+@@ -206,7 +211,7 @@ export default function useRoleManagement() {
+             await fetchRoles();
+             setNotice({ type: "success", text: `Role "${role.name}" berhasil dihapus.` });
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal menghapus role "${role.name}": ${err.message}\nKemungkinan role masih dipakai user / punya record akses. Alternatif aman: Nonaktifkan.` });
++            setErrorBox(errorInfo(`Gagal menghapus role "${role.name}"`, err));
+         } finally {
+             setDeleting(false);
+         }
+@@ -219,13 +224,13 @@ export default function useRoleManagement() {
+             await updateRole(role.id, { IsActive: !role.isActive });
+             await fetchRoles();
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal mengubah status role "${role.name}": ${err.message}` });
++            setErrorBox(errorInfo(`Gagal mengubah status role "${role.name}"`, err));
+         } finally {
+             setTogglingId(null);
+         }
+     };
+ 
+-    return {
++    return { errorBox, clearError,
+         // data
+         roles, rolesLoading, refs, loadingRefs,
+         // modal
+diff --git a/src/features/master/user/hooks/useUserManagement.js b/src/features/master/user/hooks/useUserManagement.js
+index 4a500414..479aa8b4 100644
+--- a/src/features/master/user/hooks/useUserManagement.js
++++ b/src/features/master/user/hooks/useUserManagement.js
+@@ -3,6 +3,7 @@
+ //
+ // CATATAN: Password diisi saat CREATE. Untuk user existing, password diganti lewat
+ // savePassword (aksi terpisah dari saveModal) — tidak ikut terkirim saat Simpan Perubahan.
++import { errorInfo } from "@/shared/utils/idempiereError";
+ import { useState, useEffect, useCallback, useMemo } from "react";
+ import { fkId } from "@/api/idempiereApi";
+ import { EMPTY_USER_FORM, EMPTY_PASSWORD_FORM } from "./userConstants";
+@@ -119,6 +120,9 @@ export default function useUserManagement() {
+         return opts;
+     }, [users, modal?.id, modal?.form?.supervisorId]);
+     // ── Modal: buka / tutup / ubah ──────────────────────────────────────
++    const [errorBox, setErrorBox] = useState(null);
++    const clearError = useCallback(() => setErrorBox(null), []);
++
+     const openCreate = () => { setFormError(null); resetPw(); setModal(emptyModal()); };
+ 
+     const openEdit = async (user) => {
+@@ -144,7 +148,7 @@ export default function useUserManagement() {
+                 origSupervisorId: supId,          // ← nilai asli, di level modal (bukan di form)
+             });
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal memuat data user untuk edit: ${err.message}` });
++            setErrorBox(errorInfo(`Gagal memuat data user untuk edit`, err));
+         } finally {
+             setLoadingEditId(null);
+         }
+@@ -206,11 +210,12 @@ export default function useUserManagement() {
+             await fetchUsers();
+             setModal(null);
+             resetPw();
++            if (roleErrors.length) setErrorBox({ title: 'Sebagian role gagal disimpan', message: `- ${roleErrors.join('\n- ')}` });
+             setNotice(roleErrors.length
+                 ? { type: "warn", text: `User "${form.name}" tersimpan, tapi ada ${roleErrors.length} role yang gagal disinkronkan:\n• ${roleErrors.join("\n• ")}` }
+                 : { type: "success", text: mode === "create" ? `User "${form.name}" berhasil dibuat (AD_User_ID: ${userId}).` : `User "${form.name}" berhasil diperbarui.` });
+         } catch (err) {
+-            setFormError(err.message);
++            setErrorBox(errorInfo('Gagal menyimpan user', err));
+         } finally {
+             setSaving(false);
+         }
+@@ -231,7 +236,7 @@ export default function useUserManagement() {
+             setPwForm({ ...EMPTY_PASSWORD_FORM });
+             setPwResult({ type: "success", text: `Password user "${modal.form.name}" berhasil diganti.` });
+         } catch (err) {
+-            setPwResult({ type: "error", text: err.message });
++            setErrorBox(errorInfo('Gagal mengganti password', err));
+         } finally {
+             setPwSaving(false);
+         }
+@@ -249,7 +254,7 @@ export default function useUserManagement() {
+             await fetchUsers();
+             setNotice({ type: "success", text: `User "${user.name}" berhasil dihapus.` });
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal menghapus user "${user.name}": ${err.message}\nAlternatif aman: gunakan tombol Nonaktifkan.` });
++            setErrorBox(errorInfo(`Gagal menghapus user "${user.name}"`, err));
+         } finally {
+             setDeleting(false);
+         }
+@@ -262,13 +267,13 @@ export default function useUserManagement() {
+             await updateUser(user.id, { IsActive: !user.isActive });
+             await fetchUsers();
+         } catch (err) {
+-            setNotice({ type: "error", text: `Gagal mengubah status user "${user.name}": ${err.message}` });
++            setErrorBox(errorInfo(`Gagal mengubah status user "${user.name}"`, err));
+         } finally {
+             setTogglingId(null);
+         }
+     };
+ 
+-    return {
++    return { errorBox, clearError,
+         // data
+         roles, rolesLoading, roleNameById, userNameById, users, filteredUsers, usersLoading, supervisorOptions,
+         // pencarian
+diff --git a/src/features/master/user/pages/RoleManagement.jsx b/src/features/master/user/pages/RoleManagement.jsx
+index 86c2c218..8858ddcd 100644
+--- a/src/features/master/user/pages/RoleManagement.jsx
++++ b/src/features/master/user/pages/RoleManagement.jsx
+@@ -1,4 +1,5 @@
+ // src/features/master/user/pages/RoleManagement.jsx
++import ErrorModal from "@/shared/components/ErrorModal";
+ import React, { useState, useEffect } from "react";
+ import { PageHeader } from "@/shared/components";
+ import ConfirmModal from "@/features/master/product/components/ConfirmModal";
+@@ -104,6 +105,7 @@ const RoleManagement = () => {
+                 onClose={rm.closeModal}
+             />
+ 
++            <ErrorModal error={rm.errorBox} onClose={rm.clearError} />
+             <ConfirmModal
+                 isOpen={rm.confirm.isOpen}
+                 title="Hapus Role"
+diff --git a/src/features/master/user/pages/UserManagement.jsx b/src/features/master/user/pages/UserManagement.jsx
+index 387ac47b..cdd9520d 100644
+--- a/src/features/master/user/pages/UserManagement.jsx
++++ b/src/features/master/user/pages/UserManagement.jsx
+@@ -1,4 +1,5 @@
+ // src/features/master/user/pages/UserManagement.jsx
++import ErrorModal from "@/shared/components/ErrorModal";
+ import React, { useState, useEffect } from "react";
+ import { PageHeader } from "@/shared/components";
+ import ConfirmModal from "@/features/master/product/components/ConfirmModal";
+@@ -117,6 +118,7 @@ const UserManagement = () => {
+                 onSavePassword={um.savePassword}
+             />
+ 
++            <ErrorModal error={um.errorBox} onClose={um.clearError} />
+             <ConfirmModal
+                 isOpen={um.confirm.isOpen}
+                 title="Hapus User"
+diff --git a/src/shared/components/ErrorModal.jsx b/src/shared/components/ErrorModal.jsx
+new file mode 100644
+index 00000000..6fc9ce8e
+--- /dev/null
++++ b/src/shared/components/ErrorModal.jsx
+@@ -0,0 +1,29 @@
++import React, { useEffect } from 'react';
++
++const backdrop = { position: 'fixed', inset: 0, zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(0,0,0,0.5)' };
++const box = { width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto', background: '#fff', color: '#171717', borderRadius: 10, padding: 20, borderTop: '5px solid #c62828' };
++const text = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: '12px 0', fontSize: 14 };
++const button = { float: 'right', padding: '8px 20px', borderRadius: 6, background: '#171717', color: '#fff', border: 0, cursor: 'pointer' };
++
++export default function ErrorModal({ error, onClose }) {
++  useEffect(() => {
++    if (!error) return undefined;
++    const onKey = (e) => e.key === 'Escape' && onClose();
++    document.addEventListener('keydown', onKey);
++    return () => document.removeEventListener('keydown', onKey);
++  }, [error, onClose]);
++
++  if (!error) return null;
++  return (
++    <div style={backdrop}>
++      <div style={box} role="alertdialog" aria-modal="true" aria-label={error.title}>
++        <h3 style={{ margin: 0 }}>{error.title}</h3>
++        <p style={text}>{error.message}</p>
++        {error.raw && error.raw !== error.message && (
++          <details style={text}><summary>Detail teknis</summary>{error.raw}</details>
++        )}
++        <button type="button" autoFocus style={button} onClick={onClose}>Tutup</button>
++      </div>
++    </div>
++  );
++}
+diff --git a/src/shared/utils/idempiereError.js b/src/shared/utils/idempiereError.js
+new file mode 100644
+index 00000000..efc36066
+--- /dev/null
++++ b/src/shared/utils/idempiereError.js
+@@ -0,0 +1,29 @@
++// Ubah error REST iDempiere menjadi informasi yang bisa ditindaklanjuti
++const RULES = [
++  [/null value in column "([^"]+)"/i, (m) => `Kolom "${m[1]}" wajib diisi.`],
++  [/Fill ?mandatory( fields?)?:?\s*([^\n]+)/i, (m) => `Kolom wajib belum diisi: ${m[2]}`],
++  [/duplicate key[\s\S]*?Key \(([^)]+)\)=\(([^)]+)\)/i, (m) => `Data sudah ada: ${m[1]} = ${m[2]}. Gunakan nilai lain.`],
++  [/duplicate key|Require unique data:?\s*([^\n]*)/i, (m) => `Data harus unik${m[1] ? `: ${m[1]}` : ''}. Cek Search Key, nama atau email.`],
++  [/violates foreign key|dependent record|Cannot delete/i, () => 'Data masih dipakai record lain. Nonaktifkan saja.'],
++  [/value too long[^(]*\((\d+)\)/i, (m) => `Isian terlalu panjang (maksimal ${m[1]} karakter).`],
++  [/is not a valid column of table/i, (m, raw) => `Nama kolom tidak dikenali server: ${raw}`],
++  [/password/i, (m, raw) => `Password ditolak server: ${raw}`],
++  [/AccessCannot|access denied|not allowed|forbidden/i, () => 'Role Anda tidak punya akses untuk aksi ini.'],
++  [/Failed to fetch|NetworkError/i, () => 'Server tidak bisa dihubungi. Periksa koneksi.'],
++];
++
++export function describeError(err) {
++  const raw = err?.message || String(err || 'Kesalahan tidak diketahui');
++  const rule = RULES.find(([re]) => re.test(raw));
++  if (rule) return rule[1](raw.match(rule[0]), raw);
++  if (err?.status === 403) return 'Role Anda tidak punya akses untuk aksi ini.';
++  return raw;
++}
++
++export function errorInfo(title, err, message) {
++  return {
++    title,
++    message: message || describeError(err),
++    raw: err ? [err.status && `HTTP ${err.status}`, err.title, err.message].filter(Boolean).join(' | ') : '',
++  };
++}

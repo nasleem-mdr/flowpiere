@@ -8,7 +8,7 @@ import { HEADER, FLAGS, STATUS, NEXT, LOADABLE } from '../shared/utils/incidentF
 import '@/css/SeoForm.css';
 import '@/css/IncidentForm.css';
 
-export default function IncidentPage() {
+function IncidentContent() {
   const form = useIncidentDocument();
   const { id, doc, header, options, labels, busy, open, status, message, change } = form;
   const [note, setNote] = useState('');
@@ -57,6 +57,25 @@ export default function IncidentPage() {
         </section>
         {doc && <IncidentDetail key={id} rows={form.rows} editable={open && !busy} editRow={form.editRow} addRow={form.addRow} dropRow={form.dropRow} />}
       </div>
+    </div>
+  );
+}
+
+
+// Scroll halaman: tinggi mengikuti sisa layar, isi dibiarkan memanjang
+import useIncidentHeight from '../shared/hooks/useFillHeight';
+
+const INCIDENT_SCROLL_CSS = `
+.inc-scroll-page > *, .inc-scroll-page .permit-wrap, .inc-scroll-page .permit-wrap > * {
+  height: auto !important; max-height: none !important; overflow: visible !important;
+}`;
+
+export default function IncidentScrollPage() {
+  const [ref, height] = useIncidentHeight();
+  return (
+    <div ref={ref} className="inc-scroll-page" style={{ height, overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 24 }}>
+      <style>{INCIDENT_SCROLL_CSS}</style>
+      <IncidentContent />
     </div>
   );
 }
