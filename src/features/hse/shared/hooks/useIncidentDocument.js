@@ -23,6 +23,7 @@ export default function useIncidentDocument() {
   const [labels, setLabels] = useState({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const [dirty, setDirty] = useState(false); // ada isian belum disimpan
   const fail = (e) => setMessage({ error: true, text: e.message });
 
   const status = fkId(doc?.HSEStatus) || 'RP';
@@ -31,6 +32,7 @@ export default function useIncidentDocument() {
 
   const load = useCallback(async () => {
     setDeleted([]);
+    setDirty(false);
     if (!id) { setDoc(null); setHeader(newHeader()); setRows(emptyRows()); setLabels({}); return; }
     const d = await idempiereApi(`/models/hse_incident/${id}`);
     const lists = await Promise.all(Object.entries(TABS).map(async ([key, t]) => {
@@ -65,10 +67,15 @@ export default function useIncidentDocument() {
         WorkLocation: h.WorkLocation || p.WorkLocation || '' }));
     } catch (e) { fail(e); }
   }
-  const change = (f, v) => (f === 'HSE_Permit_ID' ? pickPermit(v) : setHeader((h) => ({ ...h, [f]: v })));
-  const editRow = (tab, key, f, v) => setRows((s) => ({ ...s, [tab]: s[tab].map((r) => (r.key === key ? { ...r, [f]: v, dirty: true } : r)) }));
-  const addRow = (tab) => setRows((s) => ({ ...s, [tab]: [...s[tab], { key: `new-${Date.now()}`, dirty: true, ...(tab === 'person' && { PersonRole: 'VI' }) }] }));
+  const change = (f, v) => {
+    setDirty(true);
+    if (f === 'HSE_Permit_ID') pickPermit(v);
+    else setHeader((h) => ({ ...h, [f]: v }));
+  };
+  const editRow = (tab, key, f, v) => { setDirty(true); setRows((s) => ({ ...s, [tab]: s[tab].map((r) => (r.key === key ? { ...r, [f]: v, dirty: true } : r)) })); };
+  const addRow = (tab) => { setDirty(true); setRows((s) => ({ ...s, [tab]: [...s[tab], { key: `new-${Date.now()}`, dirty: true, ...(tab === 'person' && { PersonRole: 'VI' }) }] })); };
   const dropRow = (tab, row) => {
+    setDirty(true);
     if (row.id) setDeleted((d) => [...d, { tab, id: row.id }]);
     setRows((s) => ({ ...s, [tab]: s[tab].filter((r) => r.key !== row.key) }));
   };
@@ -134,7 +141,10 @@ export default function useIncidentDocument() {
 
   return { id, doc, header, rows, options, labels, busy, message, status, docStatus, open,
     change, editRow, addRow, dropRow,
-    openDoc: (v) => { setMessage(null); navigate(v ? `/hse/incident/${v}` : '/hse/incident'); },
+    openDoc: (v) => {
+      if (dirty && !window.confirm('Perubahan belum disimpan. Pindah halaman?')) return;
+      setMessage(null); navigate(v ? `/hse/incident/${v}` : '/hse/incident');
+    },
     save: () => run(),
     changeStatus: (to, note) => run((docId) => process('hse_incident_status', docId, { ToStatus: to, StatusNote: note }), 'Status diubah.'),
     loadPermit: () => run((docId) => process('hse_loadpermitdata', docId)),
