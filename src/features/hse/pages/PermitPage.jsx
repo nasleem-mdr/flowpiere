@@ -9,7 +9,6 @@ import ConfirmModal from '../shared/components/ConfirmModal';
 import StatusActionModal from '../shared/components/StatusActionModal';
 import usePermitStatusActions from '../shared/hooks/usePermitStatusActions';
 import WeatherBanner from '../shared/components/WeatherBanner';
-import WeatherHistory from '../shared/components/WeatherHistory';
 import '@/css/PermitContainer.css';
 
 const actionCls = 'min-w-32 text-sm uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
@@ -46,7 +45,6 @@ export default function PermitPage() {
         </div>
         {message && <div role="alert" className={`rounded-lg text-sm ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`} style={{ margin: '16px 24px 0', padding: 12 }}>{message.text}</div>}
         <WeatherBanner workReferenceId={form.header.HSE_WorkReference_ID} />
-        <WeatherHistory permitId={form.doc?.id} stamp={form.doc?.Updated} />
         <PermitHeaderForm {...form} />
         <PermitDetail {...form} />
         {/* Tombol Simpan diganti Ubah/Close: monitoring tetap butuh cara menyimpan */}

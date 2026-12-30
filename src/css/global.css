@@ -1,12 +1,12 @@
 /*
  * Gaya bersama lintas halaman.
- * Saat ini: layout mobile semua halaman HSE (src/features/hse) agar memakai lebar layar.
+ * Saat ini: layout mobile semua halaman agar memakai lebar layar.
  * Awalan .tabpane menaikkan spesifisitas di atas CSS halaman; !important hanya untuk
  * melawan padding yang ditulis inline di JSX.
  */
 @media (max-width: 640px) {
-  /* .content dipakai semua modul: persempit hanya saat tab HSE yang aktif */
-  .content:has(.tabpane:not([hidden]) :is(.permit-page, .mh-page, .inc-page, .seo-page, .hsed)) { padding: 8px 4px; }
+  /* semua modul: tepi area konten dipersempit (App.css memberi 20px) */
+  .app-layout .content { padding: 8px 4px; }
 
   /* pembungkus halaman */
   .tabpane :is(.permit-page, .inc-page, .seo-page, .hsed) { padding: 4px !important; }
@@ -34,4 +34,16 @@
   /* Tab menu: satu baris, lebar dibagi rata */
   .tabpane .mh-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 4px 0; }
   .tabpane .mh-tabs button { flex: 1 0 auto; width: auto; margin: 0; padding: 10px 8px; white-space: nowrap; }
+
+  /* Fitur non-HSE. Hanya kiri-kanan, jarak atas-bawah mengikuti halaman masing-masing */
+
+  /* pembungkus: Laporan Keuangan, Dashboard, Procurement Trace, Request */
+  .tabpane :is(.frp-page, .dashboard-main, .ptr-page, .ptr-container, .rq) { padding-left: 4px !important; padding-right: 4px !important; }
+
+  /* kartu dan header: Master, daftar transaksi, Product Analysis, menu dashboard, judul dokumen */
+  .tabpane :is(.card-container, .frp-toolbar, .pa-card, .ds-menu-column, .header) { padding-left: 8px !important; padding-right: 8px !important; }
+
+  /* isi form Request */
+  .tabpane .rq :is(fieldset, section, div > header) { padding-left: 8px; padding-right: 8px; }
+  .tabpane .rq > div > [role="alert"] { margin-left: 8px; margin-right: 8px; }
 }

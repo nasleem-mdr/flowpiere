@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import IconButton from '../../shared/components/IconButton';
 import { DETAIL_TABS } from '../utils/permitFields';
+import WeatherHistory from './WeatherHistory';
 import { fieldCls, fieldStyle } from './PermitHeaderForm';
 import { fromApi, fkId } from '../api/permitApi';
 
@@ -11,7 +12,9 @@ const isTrue = (v) => v === true || v === 'Y';
 
 export default function PermitDetail({ doc, header, status, busy, options, rows, patchRow, addRow, dropRow }) {
   const [tab, setTab] = useState('personnel');
-  const { cols, open, noDelete, label } = DETAIL_TABS[tab];
+  // Tab Cuaca (HSE_WeatherSnapshot) hanya baca, jadi tidak ada di DETAIL_TABS yang ikut disimpan
+  const isWeather = tab === 'weather';
+  const { cols, open, noDelete, label } = DETAIL_TABS[tab] ?? { cols: [], open: [], label: 'Cuaca' };
   const tabOpen = !!doc && open.includes(status);
   const mandatory = rows.checklist.filter((r) => r.IsMandatory);
 
@@ -167,14 +170,15 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
     <section>
       <div className="flex items-center justify-between gap-3 border-y-2 border-cyan-300" style={{ padding: '10px clamp(16px, 4vw, 56px)' }}>
         <div className="flex gap-4 overflow-x-auto">
-          {Object.entries(DETAIL_TABS).map(([k, t]) => (
+          {[...Object.entries(DETAIL_TABS), ['weather', { label: 'Cuaca' }]].map(([k, t]) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className="whitespace-nowrap text-sm font-bold uppercase" style={{ padding: '8px 2px', borderBottom: `4px solid ${tab === k ? '#22d3ee' : '#e5e5e5'}` }}>{t.label}</button>
           ))}
         </div>
-        <IconButton icon="plus" label={`Tambah ${label.toLowerCase()}`} variant="add" disabled={!tabOpen || busy} onClick={() => addRow(tab)} />
+        {!isWeather && <IconButton icon="plus" label={`Tambah ${label.toLowerCase()}`} variant="add" disabled={!tabOpen || busy} onClick={() => addRow(tab)} />}
       </div>
       {tab === 'checklist' && <p className="text-xs font-semibold" style={{ padding: '12px 24px 0' }}>{mandatory.filter((r) => r.IsChecked).length} dari {mandatory.length} item wajib sudah dicek</p>}
       {tab === 'equipment' && certificateRequired.length > 0 && <p className="text-xs font-semibold" style={{ padding: '12px 24px 0' }}>{certificateReady.length} dari {certificateRequired.length} alat wajib sertifikat sudah lengkap</p>}
+      {isWeather ? <WeatherHistory permitId={doc?.id} stamp={doc?.Updated} /> : (
       <div className="overflow-x-auto" style={{ padding: '12px clamp(16px, 4vw, 56px) 24px' }}>
         <table className="w-full min-w-[900px] text-sm">
           <thead><tr>{cols.map(([f, l]) => <th key={f} className="p-1 text-center font-normal">{l}</th>)}<th /></tr></thead>
@@ -194,6 +198,7 @@ export default function PermitDetail({ doc, header, status, busy, options, rows,
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

@@ -1,39 +1,48 @@
 import React, { useEffect, useState } from 'react';
-import { fetchAll } from '../api/permitApi';
+import { fetchAll, fromApi } from '../api/permitApi';
 
-const time = (v) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-');
-const label = (v) => v?.identifier ?? v ?? '-';
+// Jam dinding dari server, tanpa geser zona waktu
+const time = (v) => (v ? String(fromApi(v, 'datetime-local')).replace('T', ' ') : '-');
+const text = (v) => v?.identifier ?? v ?? '-';
+const COLS = [
+  ['Created', 'Dicatat', time], ['SnapshotStatus', 'Status PTW'], ['LocationName', 'Lokasi'], ['WeatherStatus', 'Status Cuaca'],
+  ['WeatherDesc', 'Cuaca'], ['Temperature', 'Suhu (°C)'], ['WindSpeed', 'Angin (km/jam)'], ['ForecastTime', 'Waktu Prakiraan', time],
+  ['WarningText', 'Peringatan Dini'], ['WarningCheckedAt', 'Peringatan Dicek', time], ['FetchedAt', 'Data Diambil', time], ['Note', 'Catatan'],
+];
 
-// Snapshot cuaca yang tersimpan pada PTW (bukti, hanya baca)
+// Tab Weather pada PTW: snapshot cuaca (bukti, hanya baca)
 export default function WeatherHistory({ permitId, stamp }) {
   const [rows, setRows] = useState([]);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState('');
 
   useEffect(() => {
     setRows([]);
-    setFailed(false);
-    if (!permitId) return undefined;
+    if (!permitId) { setState(''); return undefined; }
     let active = true;
+    setState('Memuat...');
     fetchAll('hse_weathersnapshot', `$filter=HSE_Permit_ID eq ${permitId}&$orderby=Created`)
-      .then((r) => active && setRows(r))
-      .catch(() => active && setFailed(true));
+      .then((r) => { if (active) { setRows(r); setState(''); } })
+      .catch(() => active && setState('Riwayat cuaca gagal dimuat'));
     return () => { active = false; };
   }, [permitId, stamp]);
 
-  if (!permitId || (!rows.length && !failed)) return null;
   return (
-    <details className="text-sm" style={{ margin: '8px 24px 0', flexShrink: 0 }}>
-      <summary>{failed ? 'Riwayat cuaca gagal dimuat' : `Riwayat cuaca (${rows.length})`}</summary>
-      <div style={{ maxHeight: 180, overflow: 'auto' }}>
-        {rows.map((r) => (
-          <p key={r.id} style={{ padding: '6px 0', borderBottom: '1px solid #e2e8f0', whiteSpace: 'pre-wrap' }}>
-            <strong>{time(r.Created)} · {label(r.SnapshotStatus)}</strong> · {r.LocationName || '-'} · {label(r.WeatherStatus)}
-            {r.WeatherDesc && ` · ${r.WeatherDesc}, ${r.Temperature} °C, angin ${r.WindSpeed} km/jam`}
-            {r.WarningText && `\n${r.WarningText}`}
-            {r.Note && `\n${r.Note}`}
-          </p>
-        ))}
-      </div>
-    </details>
+    <div className="overflow-x-auto" style={{ padding: '12px clamp(16px, 4vw, 56px) 24px' }}>
+      <table className="w-full min-w-[1200px] text-sm">
+        <thead><tr>{COLS.map(([f, l]) => <th key={f} className="p-1 text-left font-normal">{l}</th>)}</tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-b border-slate-200">
+              {COLS.map(([f, , format = text]) => <td key={f} className="p-1 align-top" style={{ whiteSpace: 'pre-wrap' }}>{format(r[f])}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && (
+        <p className="p-6 text-center text-neutral-500">
+          {state || (permitId ? 'Belum ada data. Cuaca dicatat otomatis saat PTW diajukan atau statusnya berubah.' : 'Simpan header dulu.')}
+        </p>
+      )}
+    </div>
   );
 }
