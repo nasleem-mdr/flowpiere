@@ -31,6 +31,8 @@ export const TABS = {
     cols: [['SeqNo', 'No', 'ro'], ['WorkStep', 'Langkah', 'ro'], ['Hazard', 'Bahaya', 'ro'], ['ExistingControl', 'Kontrol saat ini', 'ro'], ['ControlMeasure', 'Kontrol tambahan', 'ro'], ['ReviewResult', 'Hasil review', RESULTS], ['Note', 'Bukti / catatan', 'text']] },
   investigation: { label: 'Investigasi', table: 'hse_incidentinvestigation', order: 'Created', manual: true,
     cols: [['Chronology', 'Kronologi', 'text'], ['DirectCause', 'Penyebab langsung', 'text'], ['ContributingFactor', 'Faktor kontribusi', 'text'], ['RootCause', 'Akar masalah', 'text'], ['Method', 'Metode', 'text']] },
+  weather: { label: 'Cuaca', table: 'hse_weathersnapshot', order: 'Created', readOnly: true,
+    cols: [['Created', 'Diambil', 'ro'], ['LocationName', 'Lokasi', 'ro'], ['WeatherStatus', 'Status', 'ro'], ['WeatherDesc', 'Cuaca', 'ro'], ['Temperature', '°C', 'ro'], ['WindSpeed', 'Angin km/jam', 'ro'], ['WarningText', 'Peringatan', 'ro'], ['Note', 'Catatan', 'ro']] },
   history: { label: 'Riwayat Status', table: 'hse_statushistory', order: 'Created', readOnly: true,
     cols: [['Created', 'Waktu', 'ro'], ['FromStatus', 'Dari', 'ro'], ['ToStatus', 'Ke', 'ro'], ['CreatedBy', 'Oleh', 'ro'], ['StatusNote', 'Catatan', 'ro']] },
 };

@@ -52,7 +52,7 @@ function RiskTab() {
     <div ref={pageRef} className="permit-page rs-page bg-slate-50 text-neutral-900" style={{ height, overflowY: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
         {/* Satu baris seperti IncidentPage: judul, navigasi, aksi */}
-        <header className="flex flex-wrap items-center gap-3 border-b-2 border-cyan-300" style={{ padding: '12px 32px 12px 38px' }}>
+        <header className="rs-head flex flex-wrap items-center gap-3 border-b-2 border-cyan-300" style={{ padding: '12px 32px 12px 38px' }}>
           <div style={{ marginRight: 12 }}>
             <h1 style={{ margin: 0, fontSize: 16, fontWeight: 800, textTransform: 'uppercase' }}>Risk Setup</h1>
             <p style={{ margin: 0, fontSize: 12 }}>Rentang skor Risk Level dan Risk Matrix</p>
@@ -67,14 +67,14 @@ function RiskTab() {
               {LEVELS.map(([v, name], i) => <option key={v} value={i}>{name}{bands.some((b) => b.RiskLevel === v) ? '' : ' (belum dibuat)'}</option>)}
             </select>
           </div>
-          <button type="submit" form="rs-header" className={actionCls} style={actionStyle} disabled={data.busy || (!!band && !dirty)}>Simpan</button>
-          <button type="button" className={actionCls} style={actionStyle} disabled={data.busy || unsaved || !validSize || !data.bands.length}
+          <button type="submit" form="rs-header" className={`rs-action ${actionCls}`} style={actionStyle} disabled={data.busy || (!!band && !dirty)}>Simpan</button>
+          <button type="button" className={`rs-action ${actionCls}`} style={actionStyle} disabled={data.busy || unsaved || !validSize || !data.bands.length}
             title={unsaved ? 'Simpan perubahan Risk Level dulu' : undefined} onClick={() => setConfirming(true)}>Generate Matrix</button>
         </header>
 
         {data.message && <div role="alert" className={`rounded-lg text-sm ${data.message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`} style={{ margin: '16px 24px 0', padding: 12 }}>{data.message.text}</div>}
 
-        <form id="rs-header" onSubmit={submit} className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2" style={{ padding: `24px ${sidePadding}` }}>
+        <form id="rs-header" onSubmit={submit} className="rs-form grid items-start gap-x-4 gap-y-3 sm:grid-cols-2" style={{ padding: `24px ${sidePadding}` }}>
           <label className="flex min-w-0 flex-col gap-1 text-sm">
             <span>Organisasi</span>
             <select className={fieldCls} style={fieldStyle} value={org} onChange={(e) => setOrg(e.target.value)}>
@@ -124,7 +124,7 @@ const TABS = [['risk', 'Risk Setup'], ['role', 'Role Setup']];
 export default function RiskSetupPage() {
   const [tab, setTab] = useState('risk');
   return (
-    <div style={{ height: '100%', overflowY: 'auto' }}>
+    <div className="rs-shell" style={{ height: '100%', overflowY: 'auto' }}>
       <nav className="mh-tabs" role="tablist">
         {TABS.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>

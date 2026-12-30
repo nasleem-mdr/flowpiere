@@ -1,0 +1,37 @@
+/*
+ * Gaya bersama lintas halaman.
+ * Saat ini: layout mobile semua halaman HSE (src/features/hse) agar memakai lebar layar.
+ * Awalan .tabpane menaikkan spesifisitas di atas CSS halaman; !important hanya untuk
+ * melawan padding yang ditulis inline di JSX.
+ */
+@media (max-width: 640px) {
+  /* .content dipakai semua modul: persempit hanya saat tab HSE yang aktif */
+  .content:has(.tabpane:not([hidden]) :is(.permit-page, .mh-page, .inc-page, .seo-page, .hsed)) { padding: 8px 4px; }
+
+  /* pembungkus halaman */
+  .tabpane :is(.permit-page, .inc-page, .seo-page, .hsed) { padding: 4px !important; }
+
+  /* Permit, HIRA, JSA, template, Risk Setup */
+  .tabpane .permit-page .permit-form { padding: 10px 8px; }
+
+  /* SEO, Work Reference */
+  .tabpane .seo-page .seo-bar { padding: 10px 8px; }
+  .tabpane .seo-page .seo-grid { padding: 12px 8px; }
+
+  /* Incident */
+  .tabpane .inc-page :is(.inc-head, .inc-body, .inc-bar, .inc-scroll) { padding-left: 8px; padding-right: 8px; }
+
+  /* Man Hours */
+  .tabpane .mh-page :is(.mh-top, .mh-add, .mh-toolbar) { padding-left: 10px; padding-right: 10px; }
+  .tabpane .mh-page :is(.mh-cols, .mh-row) { padding-left: 8px; padding-right: 8px; }
+  .tabpane .mh-page > :is(.mh-tpl, .hsed-empty) { padding: 12px 8px; }
+  .tabpane .mh-page > :is([role="alert"], .mh-ok) { margin-left: 8px; margin-right: 8px; }
+
+  /* Dashboard */
+  .tabpane .hsed { gap: 10px; }
+  .tabpane .hsed :is(.hsed-board, .hsed-panel) { padding: 12px 10px; }
+
+  /* Tab menu: satu baris, lebar dibagi rata */
+  .tabpane .mh-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 8px 4px 0; }
+  .tabpane .mh-tabs button { flex: 1 0 auto; width: auto; margin: 0; padding: 10px 8px; white-space: nowrap; }
+}

@@ -89,6 +89,7 @@ import GeneralLedgerReport from "@/features/reporting/financial/pages/GeneralLed
 import ProcurementTraceReport from "@/features/reporting/procurement/pages/ProcurementTraceReport";
 import ProductAnalysisContainer from "@/features/reporting/product-analysis/pages/ProductAnalysisContainer";
 import CashierClosingContainer from "./features/banking/cashier/pages/CashierClosingContainer";
+import './css/global.css';
 
 export default function App() {
   return (
