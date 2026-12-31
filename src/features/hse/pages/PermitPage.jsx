@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { STATUS } from '../shared/api/permitApi';
 import SheetHeader from '../shared/components/SheetHeader';
 import usePermitDocument from '../shared/hooks/usePermitDocument';
@@ -19,6 +20,15 @@ export default function PermitPage() {
   const form = usePermitDocument();
   const { id, doc, options, busy, message, status, headerOpen, closureOpen, openDoc, run } = form;
   const actions = usePermitStatusActions(form);
+  // Tombol STOP di Dashboard HSE: buka dialog Suspend setelah permit termuat
+  const request = useLocation().state;
+  const handled = useRef(null);
+  useEffect(() => {
+    if (!request?.suspend || handled.current === request.suspend || busy || String(doc?.id) !== id) return;
+    handled.current = request.suspend;
+    if (status === 'AC') actions.askSuspend(request.note);
+    else form.showError(`Permit ini sudah tidak Active (${STATUS[status] || status}).`);
+  });
   const monitorDirty = form.rows.monitor.some((r) => r.dirty);
   const [pageRef, height] = useFillHeight();
   return (

@@ -48,3 +48,37 @@
   .hsed-tabs { width: 100%; margin-bottom: 0; }
   .hsed-tabs button { flex: 1; min-height: 44px; }
 }
+
+/* Permit to Work aktif dan cuaca */
+.hsed .hsed-ptw h2 { margin-bottom: 8px; text-align: center; }
+.hsed-ptw > p { text-align: center; }
+.ptw-row { display: grid; justify-content: center; grid-template-columns: minmax(0, 180px) minmax(0, 180px) minmax(0, 520px) auto; gap: 12px; align-items: center; margin-top: 10px; font-size: 14px; }
+.ptw-box { display: flex; flex-direction: column; justify-content: center; align-self: stretch; min-height: 56px; padding: 6px 10px; border: 1.5px solid; border-radius: 8px; background: #f7f9d4; text-align: center; overflow-wrap: anywhere; }
+.ptw-clamp { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: pre-line; }
+.ptw-permit { border-color: #3f6ea8; color: #0f172a; text-decoration: none; }
+.ptw-permit:hover { text-decoration: underline; }
+.ptw-permit small { color: #b91c1c; }
+.ptw-row.is-safe .ptw-warning { border-color: #00a844; color: #047a33; }
+.ptw-row.is-unknown .ptw-warning { border-color: #d97706; color: #92400e; }
+.ptw-row.is-danger .ptw-warning { border-color: #ff3b00; color: #c81e1e; }
+.ptw-row .ptw-stop { box-sizing: border-box; width: 56px; height: 56px; margin: 0; padding: 0; border: 2px solid #f59e0b; border-radius: 50%; color: #000; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ptw-row.is-safe .ptw-stop { background: #b9e43c; }
+.ptw-row.is-unknown .ptw-stop { background: #fbbf24; }
+.ptw-row.is-danger .ptw-stop { background: #ff4500; }
+.ptw-row .ptw-stop:hover { filter: brightness(0.92); }
+.ptw-row .ptw-stop:focus-visible, .ptw-permit:focus-visible { outline: 3px solid #0891b2; outline-offset: 2px; }
+.ptw-weather { border-color: #ff3b00; color: #c81e1e; font-size: 12px; }
+.hsed .ptw-weather p { margin: 0; color: inherit; }
+.ptw-weather summary { cursor: pointer; }
+.ptw-forecast { white-space: pre-wrap; }
+/* Warna STOP menyala, berkedip hanya saat ada warning */
+.ptw-row.is-safe .ptw-stop { background: #5cff00; border-color: #00b84a; }
+.ptw-row.is-danger .ptw-stop { background: #ff0000; border-color: #ff0000; animation: ptw-blink 1s steps(2, start) infinite; }
+@keyframes ptw-blink { to { background: #ffee00; } }
+@media (prefers-reduced-motion: reduce) { .ptw-row.is-danger .ptw-stop { animation: none; } }
+/* Layar sempit: kotak cuaca turun ke baris kedua, STOP tetap di kanan atas */
+@media (max-width: 1000px) {
+  .ptw-row { grid-template-columns: minmax(0, 240px) minmax(0, 240px) auto; }
+  .ptw-weather { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 640px) { .ptw-row { gap: 6px; font-size: 12px; } .ptw-box { padding: 6px; } }

@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { fkId, idempiereApi } from '@/api/idempiereApi';
+import { idempiereApi } from '@/api/idempiereApi';
 import { fetchAll } from '../api/permitApi';
+import { weatherState, locationsFor } from '../utils/weatherStatus';
 
-const HOUR = 3600000;
 const format = (v) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }) : '-');
-const older = (v, hours) => !v || Date.now() - new Date(v).getTime() > hours * HOUR;
 
 // 20 perubahan terakhir, dimuat saat dibuka
 function History({ locationId }) {
@@ -39,10 +38,7 @@ function History({ locationId }) {
 }
 
 function Location({ data }) {
-  // Data basi tidak boleh terbaca sebagai "aman"
-  const warningStale = older(data.WarningCheckedAt, 1);
-  const warning = data.WarningText && (!data.WarningExpires || new Date(data.WarningExpires) > new Date()) ? data.WarningText : '';
-  const forecastStale = older(data.FetchedAt, 13);
+  const { warning, warningStale, forecastStale } = weatherState(data);
   const tone = warning ? 'bg-rose-50 text-rose-700' : warningStale || forecastStale ? 'bg-amber-50 text-amber-800' : 'bg-cyan-50 text-neutral-800';
   return (
     <div className={`rounded-lg text-sm ${tone}`} style={{ padding: 12, marginTop: 8 }}>
@@ -75,9 +71,7 @@ export default function WeatherBanner({ workReferenceId }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Lokasi khusus Work Reference; bila tidak ada, pakai lokasi umum
-  const own = state.rows.filter((r) => workReferenceId && String(fkId(r.HSE_WorkReference_ID)) === String(workReferenceId));
-  const shown = own.length ? own : state.rows.filter((r) => !r.HSE_WorkReference_ID);
+  const shown = locationsFor(state.rows, workReferenceId);
 
   return (
     <div style={{ margin: '8px 24px 0' }}>

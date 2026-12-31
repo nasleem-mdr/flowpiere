@@ -31,9 +31,10 @@ export default function usePermitStatusActions({ doc, header, status, changeStat
     isApproved: status in FLOW,
     canChange: actions.length > 0,
     askChange: () => setDialog({ step: 'choose' }),
+    askSuspend: (note) => setDialog({ step: 'choose', to: 'SP', note }),
     askClose,
     choose: dialog?.step === 'choose'
-      ? { actions, onCancel: cancel, onNext: (action, note) => setDialog({ step: 'change', action, note }) }
+      ? { actions, initialTo: dialog.to, initialNote: dialog.note, onCancel: cancel, onNext: (action, note) => setDialog({ step: 'change', action, note }) }
       : null,
     confirm: {
       isOpen: closing || dialog?.step === 'change',

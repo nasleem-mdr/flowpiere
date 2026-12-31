@@ -5,6 +5,7 @@ import { Bar, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveC
 import '@/css/WorkflowApproval.css';
 import '@/css/HseDashboard.css';
 import { fetchAll } from '../shared/api/permitApi';
+import ActivePermits from '../shared/components/ActivePermits';
 import KpiSources from '../shared/components/KpiSources';
 import CertExpiryDashboard from '../shared/components/CertExpiryDashboard';
 import DashboardBoard, { TABS } from '../shared/components/DashboardBoard';
@@ -111,7 +112,13 @@ function KpiDashboard() {
               </div>
             ))}
           </div>
+        </>
+      )}
 
+      <ActivePermits orgId={orgId} />
+
+      {!status.loading && !status.error && (
+        <>
           <div className="hsed-charts">
             <section className="hsed-panel">
               <h2>Kejadian per bulan</h2>

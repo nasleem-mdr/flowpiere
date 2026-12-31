@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import '@/css/ConfirmModal.css';
 
 // Pilihan aksi sebelum konfirmasi ubah status
-export default function StatusActionModal({ actions, onNext, onCancel }) {
-  const [to, setTo] = useState('');
-  const [note, setNote] = useState('');
+export default function StatusActionModal({ actions, initialTo = '', initialNote = '', onNext, onCancel }) {
+  const [to, setTo] = useState(initialTo);
+  const [note, setNote] = useState(initialNote);
   const action = actions.find((a) => a.to === to);
 
   useEffect(() => {
