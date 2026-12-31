@@ -4,7 +4,7 @@ import { idempiereApi } from '@/api/idempiereApi';
 import { getLoginInfo } from '@/shared/hooks/useLoginInfo';
 import { fetchAll, save, remove, fkId } from '@/features/hse/shared/api/permitApi';
 import { FORMS } from '../hseForms';
-import { today, now, SOURCES, read, write, missing } from '@/features/hse/shared/utils/hseUtils';
+import { today, now, SOURCES, read, write, missing, fixedResidual } from '@/features/hse/shared/utils/hseUtils';
 import useHseOptions from './useHseOptions';
 
 export default function useHseDocument(kind) {
@@ -39,7 +39,8 @@ export default function useHseDocument(kind) {
     setHeader(read(fields, d));
     setLabels(Object.fromEntries(Object.entries(d).filter(([, v]) => v?.identifier).map(([k, v]) => [k, v.identifier])));
     setRows(children.map((r) => ({ ...read(lines.fields, r), key: r.id, id: r.id,
-      had: Object.fromEntries(lines.fields.filter((f) => f[2] === 'ref').map(([f]) => [f, fkId(r[f]) != null])),
+      acceptable: r.IsResidualAcceptable === true || r.IsResidualAcceptable === 'Y',
+      had: Object.fromEntries(lines.fields.filter((f) => f[2] === 'ref' || f[2] === 'select').map(([f]) => [f, fkId(r[f]) != null])),
       risk: [r.InitialRisk, r.ResidualRisk].map((x) => x?.identifier || x || '-') })));
   }, [id, table, fields, lines, newHeader]);
 
@@ -88,7 +89,13 @@ export default function useHseDocument(kind) {
     if (SOURCES[f]) fillFromSource(f, v);
     if (kind === 'jsa' && f === 'HSE_WorkReference_ID') fillFromReference(v);
   };
-  const editRow = (key, f, v) => setRows((s) => s.map((r) => (r.key === key ? { ...r, [f]: v, dirty: true } : r)));
+  const editRow = (key, f, v) => setRows((s) => s.map((r) => {
+    if (r.key !== key) return r;
+    const next = { ...r, [f]: v, dirty: true };
+    // Residual High tidak sah lagi setelah ada kontrol tambahan: minta pilih ulang
+    if (kind === 'jsa' && (f === 'InitialRisk' || f === 'ControlMeasure') && next.ResidualRisk === 'H') next.ResidualRisk = '';
+    return next;
+  }));
   const addRow = () => setRows((s) => [...s, { key: `new-${Date.now()}`, dirty: true, SeqNo: Math.max(0, ...s.map((r) => Number(r.SeqNo))) + 10 }]);
   const dropRow = (row) => {
     if (row.id) setDeleted((d) => [...d, row.id]);
@@ -100,41 +107,51 @@ export default function useHseDocument(kind) {
     if (linesOpen) rows.forEach((r, i) => empty.push(...missing(lines?.fields || [], r).map((l) => `${l} (baris ${i + 1})`)));
     if (empty.length) throw new Error(`Lengkapi dulu: ${empty.join(', ')}`);
     let docId = doc?.id;
-    if (open) {
-      let body = write(fields, header);
-      if (!docId) {
-        body = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null));
-        body.AD_Org_ID = getLoginInfo().orgId;
-      } else {
-        // REST menolak null pada field lookup: lewati bila memang kosong, kirim -1 untuk mengosongkan
-        for (const [f, , t] of fields) {
-          if (t !== 'ref' || body[f] !== null) continue;
-          if (fkId(doc[f]) == null) delete body[f];
-          else body[f] = -1;
-        }
-      }
-      docId = (await save(table, docId, body)).id;
-    }
-    if (linesOpen) {
-      for (const rowId of deleted) {
-        await remove(lines.table, rowId);
-        setDeleted((d) => d.filter((x) => x !== rowId));
-      }
-      for (const row of rows.filter((r) => r.dirty)) {
-        const body = write(lines.fields, row);
-        // REST menolak null pada lookup baris (mis. PIC JSA): lewati, atau -1 untuk mengosongkan
-        for (const [f, , t] of lines.fields) {
-          if (t !== 'ref' || body[f] !== null) continue;
-          if (row.had?.[f]) body[f] = -1;
-          else delete body[f];
-        }
-        if (!row.id) Object.assign(body, { [lines.parent]: docId, AD_Org_ID: fkId(doc.AD_Org_ID) });
-        const saved = await save(lines.table, row.id, body);
-        // Tandai tersimpan agar tidak POST ganda bila baris berikutnya gagal
-        setRows((s) => s.map((r) => (r.key === row.key ? { ...r, id: saved.id, dirty: false } : r)));
-      }
-    }
+    // Ganti Jenis Permit JSA: server menyusun ulang langkah dari template dan membuang baris
+    // yang belum diisi, jadi isian baris disimpan lebih dulu
+    const linesFirst = kind === 'jsa' && linesOpen && header.PermitType !== (fkId(doc.PermitType) ?? '');
+    if (linesFirst) await saveLines(docId);
+    if (open) docId = await saveHeader(docId);
+    if (linesOpen && !linesFirst) await saveLines(docId);
     return docId;
+  }
+
+  async function saveHeader(docId) {
+    let body = write(fields, header);
+    if (!docId) {
+      body = Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null));
+      body.AD_Org_ID = getLoginInfo().orgId;
+    } else {
+      // REST menolak null pada field lookup: lewati bila memang kosong, kirim -1 untuk mengosongkan
+      for (const [f, , t] of fields) {
+        if ((t !== 'ref' && t !== 'select') || body[f] !== null) continue;
+        if (fkId(doc[f]) == null) delete body[f];
+        else if (t === 'ref') body[f] = -1;
+      }
+    }
+    return (await save(table, docId, body)).id;
+  }
+
+  async function saveLines(docId) {
+    for (const rowId of deleted) {
+      await remove(lines.table, rowId);
+      setDeleted((d) => d.filter((x) => x !== rowId));
+    }
+    for (const row of rows.filter((r) => r.dirty)) {
+      const body = write(lines.fields, row);
+      // Residual selain pilihan High diisi server
+      if (kind === 'jsa' && fixedResidual(row) !== null) delete body.ResidualRisk;
+      // REST menolak null pada lookup baris (mis. PIC JSA): lewati, atau -1 untuk mengosongkan
+      for (const [f, , t] of lines.fields) {
+        if ((t !== 'ref' && t !== 'select') || body[f] !== null) continue;
+        if (!row.had?.[f]) delete body[f];
+        else if (t === 'ref') body[f] = -1;
+      }
+      if (!row.id) Object.assign(body, { [lines.parent]: docId, AD_Org_ID: fkId(doc.AD_Org_ID) });
+      const saved = await save(lines.table, row.id, body);
+      // Tandai tersimpan agar tidak POST ganda bila baris berikutnya gagal
+      setRows((s) => s.map((r) => (r.key === row.key ? { ...r, id: saved.id, dirty: false } : r)));
+    }
   }
 
   async function run(submit) {

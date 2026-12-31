@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Field from './Field';
 import IconButton from './IconButton';
+import { fixedResidual } from '../utils/hseUtils';
 
 // Jarak ditulis sebagai style agar tidak ditimpa CSS global
 const barStyle = { padding: '14px clamp(16px, 4vw, 32px)' };
@@ -24,6 +25,7 @@ export default function HiraLines({ form }) {
   const total = rows.length;
   const index = Math.max(0, Math.min(page, total - 1));
   const row = rows[index];
+  const isJsa = lines?.table === 'hse_jsaline';
 
   // Ganti dokumen: kembali ke halaman pertama
   useEffect(() => setPage(0), [id]);
@@ -61,11 +63,17 @@ export default function HiraLines({ form }) {
         <p className="text-center text-sm text-neutral-500" style={bodyStyle}>{doc ? 'Belum ada detail bahaya.' : 'Simpan header dulu, lalu tambahkan bahaya.'}</p>
       ) : (
         <div key={row.key} className={gridCls} style={bodyStyle}>
-          {lines.fields.map((f) => (
-            <Field key={f[0]} field={f} values={row} options={options} value={row[f[0]]} disabled={!linesOpen} onChange={(v) => editRow(row.key, f[0], v)} />
-          ))}
+          {lines.fields.map((f) => {
+            const fixed = isJsa && f[0] === 'ResidualRisk' ? fixedResidual(row) : null;
+            return (
+              <Field key={f[0]} field={fixed === null ? f : [f[0], f[1], 'select', false, 'jsaRisk']} values={row} options={options}
+                value={fixed ?? row[f[0]]} disabled={!linesOpen || fixed !== null} onChange={(v) => editRow(row.key, f[0], v)} />
+            );
+          })}
           <div className="flex items-end justify-between gap-2 text-sm">
-            {row.risk && !row.dirty ? (
+            {isJsa ? (
+              <span className="text-rose-700">{!row.dirty && row.InitialRisk && !row.acceptable ? 'Risiko residual belum dapat diterima' : ''}</span>
+            ) : row.risk && !row.dirty ? (
               <dl>
                 <div className="flex gap-1"><dt>Risiko:</dt><dd className="font-semibold">{row.risk[0]}</dd></div>
                 <div className="flex gap-1"><dt>Residual Risk:</dt><dd className="font-semibold">{row.risk[1]}</dd></div>

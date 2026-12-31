@@ -7,6 +7,7 @@ export default function useHseOptions({ kind, id, table, fields, source, onError
   useEffect(() => {
     put('docs', latest(table));
     if (kind === 'jsa' || fields.some((f) => f[4] === 'users')) put('users', activeList('ad_user'));
+    if (fields.some((f) => f[4] === 'roles')) put('roles', activeList('ad_role'));
     if (kind === 'workReference') put('partners', activeList('c_bpartner'));
     if (kind === 'hira' || kind === 'jsa') put('refs', latest('hse_workreference', "HSEStatus eq 'AP'"));
   }, [id, kind]);

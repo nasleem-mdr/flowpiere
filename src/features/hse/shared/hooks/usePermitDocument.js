@@ -106,12 +106,17 @@ export default function usePermitDocument() {
 
   async function persist() {
     let permitId = doc?.id;
+    // Ganti JSA / Jenis Permit: server menyusun ulang checklist dan menghapus item lama,
+    // jadi centang dan catatan disimpan lebih dulu (item berteks sama tetap dipertahankan server)
+    const resync = !!doc && headerOpen && (String(fkId(doc.HSE_JSA_ID) ?? '') !== String(header.HSE_JSA_ID ?? '')
+      || fkId(doc.PermitType) !== header.PermitType);
     if (headerOpen) {
       const missing = HEADER.filter(([f, , , req]) => req && !header[f]).map(([, label]) => label);
       if (missing.length) {
         setShowMissing(true);
         throw Object.assign(new Error(`Lengkapi dulu: ${missing.join(', ')}`), { validation: true });
       }
+      if (resync) await saveRows(permitId, status, fkId(doc.AD_Org_ID), (tab) => tab === 'checklist');
       const body = headerBody();
       if (!permitId) body.AD_Org_ID = getLoginInfo().orgId;
       permitId = (await save('hse_permit', permitId, body)).id;
@@ -119,9 +124,7 @@ export default function usePermitDocument() {
       await save('hse_permit', permitId, { IsWorkAreaChecked: !!header[AFTER_SUBMIT[0]], ClosureNote: toApi(header.ClosureNote ?? '', 'text') });
     }
     // Dokumen baru belum punya baris; checklist & equipment dibuat server dari template
-    // JSA diganti: server menyusun ulang item JSA, jadi editan baris JSA lama tidak dikirim
-    const jsaChanged = !!doc && headerOpen && String(fkId(doc.HSE_JSA_ID) ?? '') !== String(header.HSE_JSA_ID ?? '');
-    if (doc) await saveRows(permitId, status, fkId(doc.AD_Org_ID), jsaChanged);
+    if (doc) await saveRows(permitId, status, fkId(doc.AD_Org_ID), (tab) => !resync || tab !== 'checklist');
     return permitId;
   }
 
@@ -157,14 +160,20 @@ export default function usePermitDocument() {
     } finally { setBusy(false); }
   }
 
-  const changeStatus = (to, note) => act(
-    () => save('hse_permit', doc.id, { HSEStatus: to, StatusNote: note || null }),
-    'Status permit diubah.',
-  );
+  // Permit aktif sudah Processed, jadi HSEStatus diubah lewat proses HSE_Permit_Status, bukan PUT
+  async function setStatus(to, note) {
+    const result = await idempiereApi('/processes/hse_permit_status', {
+      method: 'POST',
+      body: JSON.stringify({ 'record-id': doc.id, 'model-name': 'hse_permit', ToStatus: to, ...(note && { StatusNote: note }) }),
+    });
+    if (result?.isError) throw new Error(result.summary || 'Status gagal diubah');
+  }
+
+  const changeStatus = (to, note) => act(() => setStatus(to, note), 'Status permit diubah.');
 
   // Server hanya menerima Close dari Closure Review
   const closePermit = () => act(async () => {
-    if (status !== 'CR') await save('hse_permit', doc.id, { HSEStatus: 'CR' });
+    if (status !== 'CR') await setStatus('CR');
     await save('hse_permit', doc.id, { 'doc-action': 'CL' });
   }, 'Permit ditutup.');
 

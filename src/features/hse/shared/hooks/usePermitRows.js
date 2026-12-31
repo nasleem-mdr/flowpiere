@@ -73,11 +73,14 @@ export default function usePermitRows() {
     setRows((s) => ({ ...s, [tab]: s[tab].filter((r) => r.key !== row.key) }));
   };
 
-  async function saveRows(permitId, status, orgId, jsaChanged) {
-    for (const d of deleted) await remove(DETAIL_TABS[d.tab].table, d.id);
+  async function saveRows(permitId, status, orgId, include) {
+    for (const d of deleted.filter((x) => include(x.tab))) {
+      await remove(DETAIL_TABS[d.tab].table, d.id);
+      setDeleted((s) => s.filter((x) => x !== d));
+    }
     for (const [key, { table, cols, open }] of Object.entries(DETAIL_TABS)) {
-      if (!open.includes(status)) continue;
-      for (const row of rows[key].filter((r) => r.dirty && !(jsaChanged && r.id && r.ChecklistSource === 'JS'))) {
+      if (!include(key) || !open.includes(status)) continue;
+      for (const row of rows[key].filter((r) => r.dirty)) {
         const body = key === 'personnel' ? personnelBody(row) : tabBody(cols, row);
         if (!row.id) Object.assign(body, { HSE_Permit_ID: permitId, AD_Org_ID: orgId });
         await save(table, row.id, body);

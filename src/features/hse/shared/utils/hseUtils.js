@@ -20,9 +20,17 @@ export const read = (fields, record) => Object.fromEntries(fields.map(([f, , t])
 // Field tersembunyi tidak dikirim; server sendiri yang membersihkannya saat Source Type diganti
 export const write = (fields, values) => Object.fromEntries(fields.filter(([, , t, , , show]) => t !== 'status' && (!show || show(values))).map(([f, , t, , source]) => {
   const v = values[f];
+  if (t === 'check') return [f, !!v];
   if (t === 'ref' || t === 'number' || source === 'scale') return [f, v === '' || v == null ? null : Number(v)];
   return [f, toApi(v, t)];
 }));
+// Level residual yang ditentukan server (MJsaLine); null = user harus memilih Medium atau Low
+export const fixedResidual = ({ InitialRisk, ControlMeasure }) => {
+  if (!InitialRisk) return '';
+  if (!ControlMeasure?.trim()) return InitialRisk;
+  return InitialRisk === 'H' ? null : 'L';
+};
+
 export const missing = (fields, values) => fields.filter(([f, , , req, , show]) =>
   (!show || show(values)) && (typeof req === 'function' ? req(values) : req) && (values[f] === '' || values[f] == null)).map(([, label]) => label);
 

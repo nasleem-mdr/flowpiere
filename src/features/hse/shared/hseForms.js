@@ -9,6 +9,9 @@ export const LISTS = {
   observations: list('UA=Unsafe Act,UC=Unsafe Condition,PO=Positive Observation,IM=Improvement,NM=Near Miss'),
   categories: list('PP=PPE,HK=Housekeeping,EL=Electrical,WH=Work at Height,FR=Fire,MC=Machine,EV=Environment,OT=Other'),
   controls: list('EL=Elimination,SU=Substitution,EN=Engineering,AD=Administrative,PP=PPE'),
+  permitTypes: list('HW=Hot Work,CW=Cold Work,WH=Work at Height,CS=Confined Space,EL=Electrical / LOTO,EX=Excavation,LF=Lifting Operation,GW=General Work'),
+  jsaRisk: list('L=Low,M=Medium,H=High'),
+  jsaResidual: list('M=Medium,L=Low'),
   scale: list('1=1,2=2,3=3,4=4,5=5'),
 };
 
@@ -35,7 +38,7 @@ export const FORMS = {
       ['DateDoc', 'Tanggal Dokumen', 'date', true], ['EventDate', 'Waktu Kejadian', 'datetime-local', true],
       ['ObservationType', 'Jenis Observasi', 'select', true, 'observations'], ['Category', 'Kategori', 'select', true, 'categories'],
       ['WorkLocation', 'Lokasi Kegiatan', 'text', true], ['ObservedPerson_ID', 'Orang terkait', 'ref', false, 'users'],
-      ['PIC_ID', 'PIC', 'ref', (h) => h.ObservationType !== 'PO', 'users'], ['DueDate', 'Batas Waktu', 'date'],
+      ['PIC_Role_ID', 'PIC Role', 'ref', (h) => h.ObservationType !== 'PO', 'roles'], ['DueDate', 'Batas Waktu', 'date'],
       ['Description', 'Uraian kejadian', 'textarea', true], ['ImmediateAction', 'Tindakan segera', 'textarea'],
     ],
   },
@@ -43,13 +46,23 @@ export const FORMS = {
     title: 'JSA', table: 'hse_jsa', path: '/hse/jsa', defaults: {},
     fields: [
       ['DateDoc', 'Tanggal dokumen', 'date', true], ['Name', 'Nama', 'text', true],
+      ['PermitType', 'Jenis permit (sumber langkah kerja)', 'select', false, 'permitTypes'],
       ['HSE_WorkReference_ID', 'Work reference', 'ref', true, 'refs'], ['WorkSupervisor_ID', 'Pengawas kerja', 'ref', true, 'users'],
       ['WorkLocation', 'Lokasi kerja', 'text', true], ['Description', 'Uraian pekerjaan', 'textarea'],
       ['PPE', 'APD', 'textarea'], ['EmergencyPlan', 'Rencana darurat', 'textarea'], ['StatusNote', 'Catatan status', 'text'],
     ],
-    get lines() {
-      const extra = [['PIC_ID', 'PIC', 'ref', false, 'users'], ['DueDate', 'Batas waktu', 'date']];
-      return this.cache ||= { table: 'hse_jsaline', parent: 'HSE_JSA_ID', fields: [...FORMS.hira.lines.fields, ...extra] };
+    // Level risiko dipilih langsung (tanpa Likelihood x Severity), sama dengan MJsaLine
+    lines: {
+      table: 'hse_jsaline', parent: 'HSE_JSA_ID',
+      fields: [
+        ['SeqNo', 'No', 'number', true], ['WorkStep', 'Langkah kerja', 'text', true], ['Hazard', 'Bahaya', 'text'],
+        ['Consequence', 'Konsekuensi', 'text'], ['ExistingControl', 'Kontrol saat ini', 'text'],
+        ['InitialRisk', 'Risiko awal', 'select', false, 'jsaRisk'],
+        ['ControlMeasure', 'Kontrol tambahan', 'text'], ['ControlType', 'Hierarki kontrol', 'select', false, 'controls'],
+        ['ResidualRisk', 'Risiko residual', 'select', (r) => r.InitialRisk === 'H' && !!r.ControlMeasure?.trim(), 'jsaResidual'],
+        ['PIC_ID', 'PIC', 'ref', false, 'users'], ['DueDate', 'Batas waktu', 'date'],
+        ['IsMandatory', 'Wajib di checklist PTW', 'check'],
+      ],
     },
   },
   hira: {
