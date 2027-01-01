@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { fetchAll } from '@/shared/api/recordApi';
-import SheetHeader from '@/features/management/shared/components/SheetHeader';
+import useFillHeight from '@/shared/hooks/useFillHeight';
+import '@/css/PermitContainer.css';
+import '@/css/Procure.css';
 
 const REPORTS = {
   nsp_rv_planrealization: ['Rencana vs Realisasi', 'DateDoc', [['DocumentNo', 'No. RK'], ['C_Activity_ID', 'Departemen'], ['NSP_ScopeName', 'Lingkup'], ['Description', 'Kebutuhan'], ['NSP_QtyPlan', 'Rencana'], ['NSP_QtySurvey', 'Survey'], ['NSP_SurveyResult', 'Hasil Survey'], ['NSP_QtyFPB', 'FPB'], ['NSP_QtyPO', 'PO'], ['NSP_QtyReceived', 'Diterima'], ['NSP_AmtPO', 'Nilai PO'], ['NSP_LeadDays', 'Hari']]],
@@ -15,6 +17,7 @@ export default function ProcureReportPage() {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
   const [title, dateColumn, columns] = REPORTS[name];
+  const [pageRef, pageHeight] = useFillHeight();
   useEffect(() => {
     let live = true;
     setRows([]); setError('');
@@ -30,24 +33,32 @@ export default function ProcureReportPage() {
     URL.revokeObjectURL(url);
   };
   return (
-    <div className="h-full overflow-auto bg-slate-50 p-2 text-neutral-900 sm:p-6" style={{ maxHeight: '100dvh' }}>
-      <div className="border-2 border-cyan-300 bg-white">
-        <SheetHeader title={title} text="Laporan evaluasi Rencana Kerja dan pembelian." />
-        <div className="flex flex-wrap gap-2 p-4">
-          <select aria-label="Laporan" className="rounded border border-cyan-300 p-2" value={name} onChange={(e) => setName(e.target.value)}>
+    <div ref={pageRef} className="permit-page proc-page bg-slate-50 text-neutral-900" style={{ height: pageHeight }}>
+      <div className="permit-wrap">
+        <div className="permit-toolbar">
+          <div className="permit-title">
+            <h1 className="font-bold uppercase">{title}</h1>
+            <p>Laporan evaluasi Rencana Kerja dan pembelian.</p>
+          </div>
+          <select aria-label="Laporan" className="border border-slate-300 bg-white" value={name} onChange={(e) => setName(e.target.value)}>
             {Object.entries(REPORTS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
           </select>
-          <input type="number" aria-label="Tahun" className="w-28 rounded border border-cyan-300 p-2" value={year} onChange={(e) => setYear(e.target.value)} />
-          <button type="button" className="rounded-lg border px-4 text-sm uppercase" disabled={!rows.length} onClick={csv}>Unduh CSV</button>
+          <input type="number" aria-label="Tahun" className="w-24 border border-slate-300 bg-white" value={year} onChange={(e) => setYear(e.target.value)} />
+          <button type="button" className="permit-btn border border-slate-900 disabled:opacity-40" disabled={!rows.length} onClick={csv}>Unduh CSV</button>
         </div>
-        {error && <p role="alert" className="p-4 text-sm text-rose-700">{error}</p>}
-        <div className="overflow-x-auto p-4">
-          <table className="w-full text-sm">
-            <thead><tr>{columns.map(([f, label]) => <th key={f} className="border-b-2 border-cyan-300 p-2 text-left">{label}</th>)}</tr></thead>
-            <tbody>{rows.map((r, i) => <tr key={r.id ?? i}>{columns.map(([f]) => <td key={f} className="border-b p-2">{show(r[f])}</td>)}</tr>)}</tbody>
-          </table>
-          {!rows.length && !error && <p className="p-2 text-sm">Tidak ada data.</p>}
-        </div>
+        {error && <p role="alert" className="permit-alert bg-rose-50 text-rose-700">{error}</p>}
+        <section className="permit-detail border border-slate-300 bg-white">
+          <div className="permit-table">
+            <table className="w-full">
+              <thead><tr>{columns.map(([f, label]) => <th key={f}>{label}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((r, i) => <tr key={r.id ?? i}>{columns.map(([f]) => <td key={f}>{show(r[f])}</td>)}</tr>)}
+                {!rows.length && !error && <tr><td className="permit-empty" colSpan={columns.length}>Tidak ada data.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <p className="permit-count border-t border-slate-300">{rows.length} record</p>
+        </section>
       </div>
     </div>
   );
