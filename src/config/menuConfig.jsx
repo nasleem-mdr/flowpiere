@@ -58,6 +58,16 @@ export const menuSections = [
         ]
     },
     {
+        sectionKey: 'procure',
+        sectionLabel: 'Procurement Survey',
+        defaultCollapsed: true,
+        items: [
+            { key: 'procureWorkPlan', windowKey: 'procureWorkPlan', path: '/procure/work-plan', label: 'Rencana Kerja', icon: <TbClipboardList size={24}/> },
+            { key: 'procureSurvey', windowKey: 'procureSurvey', path: '/procure/survey', label: 'Survey Procurement', icon: <TbClipboardList size={24}/> },
+            { key: 'procureReport', windowKey: 'procureReport', path: '/procure/report', label: 'Laporan RK', icon: <TbClipboardList size={24}/> },
+        ]
+    },
+    {
         sectionKey: 'hse',
         sectionLabel: 'HSE',
         defaultCollapsed: true,
