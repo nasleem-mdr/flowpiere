@@ -1,7 +1,7 @@
 // Tabel yang barisnya bisa diisi/dicentang dari halaman approval.
 // Tabel lain tetap bisa dibuka (baca saja). Tambahkan entri baru bila ada kasus lain.
 // Key = table-name huruf kecil.
-import { TABS } from '@/features/hse/shared/api/permitApi';
+import { TABS } from '@/features/management/hse/api/permitApi';
 
 export const DOCUMENT_CONFIG = {
   hse_permit: {

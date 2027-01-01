@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import useFillHeight from '@/features/hse/shared/hooks/useFillHeight';
+import useFillHeight from '@/shared/hooks/useFillHeight';
 import '@/css/Request.css';
 import { Link } from 'react-router-dom';
 import { searchRequests } from '../api/requestApi';

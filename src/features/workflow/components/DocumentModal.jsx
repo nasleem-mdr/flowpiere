@@ -2,7 +2,7 @@
 // Buka dokumen yang sedang di-approve tanpa meninggalkan halaman approval.
 import React, { useCallback, useEffect, useState } from 'react';
 import { idempiereApi, fkId } from '@/api/idempiereApi';
-import { fetchAll, fromApi, toApi, save } from '@/features/hse/shared/api/permitApi';
+import { fetchAll, fromApi, toApi, save } from '@/shared/api/recordApi';
 import { DOCUMENT_CONFIG } from '../utils/documentModalConfig';
 import '@/css/WorkflowApproval.document.css';
 

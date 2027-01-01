@@ -55,17 +55,18 @@ import ReceiptCustomerContainer  from '@/features/banking/payment/pages/ReceiptC
 import PaymentVendorContainer  from '@/features/banking/payment/pages/PaymentVendorContainer';
 import PaymentVendorList  from '@/features/banking/payment/pages/PaymentVendorList';
 
-import PermitPage from '@/features/hse/pages/PermitPage';
-import WorkReferencePage from '@/features/hse/pages/WorkReferencePage';
-import SeoPage from '@/features/hse/pages/SeoPage';
-import JsaPage from '@/features/hse/pages/JsaPage';
-import IncidentPage from '@/features/hse/pages/IncidentPage';
-import HiraPage from '@/features/hse/pages/HiraPage';
-import HseDashboardPage from '@/features/hse/pages/HseDashboardPage';
-import ManHoursPage from '@/features/hse/pages/ManHoursPage';
-import RiskSetupPage from '@/features/hse/pages/RiskSetupPage';
-import ProcureDocPage from '@/features/procure/ProcureDocPage';
-import ProcureReportPage from '@/features/procure/ProcureReportPage';
+import PermitPage from '@/features/management/hse/pages/PermitPage';
+import WorkReferencePage from '@/features/management/hse/pages/WorkReferencePage';
+import SeoPage from '@/features/management/hse/pages/SeoPage';
+import JsaPage from '@/features/management/hse/pages/JsaPage';
+import IncidentPage from '@/features/management/hse/pages/IncidentPage';
+import HiraPage from '@/features/management/hse/pages/HiraPage';
+import HseDashboardPage from '@/features/management/hse/pages/HseDashboardPage';
+import ManHoursPage from '@/features/management/hse/pages/ManHoursPage';
+import RiskSetupPage from '@/features/management/hse/pages/RiskSetupPage';
+import PlanningPage from '@/features/management/procure/pages/PlanningPage';
+import SurveyPage from '@/features/management/procure/pages/SurveyPage';
+import ProcureReportPage from '@/features/management/procure/pages/ProcureReportPage';
 import RequestListPage from '@/features/rrequest/pages/RequestListPage';
 import RequestFormPage from '@/features/rrequest/pages/RequestFormPage';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
@@ -254,8 +255,8 @@ function AppContent() {
                       {[['hseWorkReference', '/hse/work-reference', WorkReferencePage], ['hseSeo', '/hse/seo', SeoPage], ['hseHira', '/hse/hira', HiraPage], ['hseIncident', '/hse/incident', IncidentPage], ['hseJsa', '/hse/jsa', JsaPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
                         <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
-                      {[['procureWorkPlan', '/procure/work-plan', 'plan'], ['procureSurvey', '/procure/survey', 'survey']].flatMap(([windowKey, base, kind]) => [base, `${base}/:id`].map((path) => (
-                        <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><ProcureDocPage kind={kind} /></ProtectedRoute>} />
+                      {[['procureWorkPlan', '/procure/work-plan', PlanningPage], ['procureSurvey', '/procure/survey', SurveyPage]].flatMap(([windowKey, base, Page]) => [base, `${base}/:id`].map((path) => (
+                        <Route key={path} path={path} element={<ProtectedRoute windowKey={windowKey}><Page /></ProtectedRoute>} />
                       )))}
                       <Route path="/procure/report" element={<ProtectedRoute windowKey="procureReport"><ProcureReportPage /></ProtectedRoute>} />
                       <Route path="/hse/dashboard" element={<ProtectedRoute windowKey="hseDashboard"><HseDashboardPage /></ProtectedRoute>} />
