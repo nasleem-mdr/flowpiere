@@ -1,0 +1,27 @@
+.product-picker { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); }
+.product-picker-box { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 760px; height: 85vh; padding: 16px; background: #fff; color: #171717; border-radius: 10px; font-size: 13px; }
+.product-picker header, .product-picker footer, .product-picker-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.product-picker h2 { margin: 0 auto 0 0; font-size: 16px; font-weight: 700; }
+.product-picker-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.product-picker-error { color: #be123c; overflow-wrap: anywhere; }
+.product-picker-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid #cbd5e1; border-radius: 4px; }
+.product-picker table { width: 100%; border-collapse: collapse; }
+.product-picker th { position: sticky; top: 0; background: #e0f2fe; text-align: left; }
+.product-picker th, .product-picker td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+.product-picker tbody tr { cursor: pointer; }
+.product-picker tbody tr.is-selected { background: #f0f9ff; }
+.product-picker-qty { width: 80px; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; text-align: right; }
+.product-picker-used { margin-left: 8px; font-size: 11px; color: #b45309; }
+.product-picker-count, .product-picker-pages > span:first-child { margin-right: auto; }
+.product-picker footer { border-top: 1px solid #e2e8f0; padding-top: 8px; }
+.product-picker .permit-btn, .product-picker footer button { padding: 5px 12px; border-radius: 4px; cursor: pointer; }
+.product-picker button:disabled { cursor: default; }
+.product-picker footer label { display: inline-flex; align-items: center; gap: 6px; }
+.product-picker footer select { max-width: 220px; padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; }
+
+/* Tombol pembuka modal di samping pilihan Product */
+.field-addon { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.field-addon > select { flex: 1; min-width: 0; }
+.field-addon > button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; border: 1px solid #0f172a; border-radius: 4px; background: #fff; cursor: pointer; }
+.field-addon > button:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 640px) { .product-picker-filter { grid-template-columns: minmax(0, 1fr); } }

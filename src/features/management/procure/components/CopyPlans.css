@@ -1,0 +1,18 @@
+.proc-page .copy-plans-open { display: inline-flex; align-items: center; gap: 6px; }
+
+.copy-plans { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); }
+.copy-plans-box { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 760px; height: 80vh; padding: 16px; background: #fff; color: #171717; border-radius: 10px; font-size: 13px; }
+.copy-plans header, .copy-plans footer { display: flex; align-items: center; gap: 8px; }
+.copy-plans h2, .copy-plans footer span { margin: 0 auto 0 0; }
+.copy-plans h2 { font-size: 16px; font-weight: 700; }
+.copy-plans button { padding: 5px 12px; border-radius: 4px; cursor: pointer; }
+.copy-plans button:disabled { cursor: default; opacity: 0.4; }
+.copy-plans-filter { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+.copy-plans-error { color: #be123c; overflow-wrap: anywhere; }
+.copy-plans-list { flex: 1; min-height: 0; overflow: auto; border: 1px solid #cbd5e1; border-radius: 4px; }
+.copy-plans table { width: 100%; border-collapse: collapse; }
+.copy-plans th { position: sticky; top: 0; background: #e0f2fe; text-align: left; }
+.copy-plans th, .copy-plans td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+.copy-plans tbody tr { cursor: pointer; }
+.copy-plans tbody tr.is-selected { background: #f0f9ff; }
+@media (max-width: 640px) { .copy-plans-filter { grid-template-columns: minmax(0, 1fr); } }

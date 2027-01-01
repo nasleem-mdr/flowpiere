@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { fkId } from '@/api/idempiereApi';
 import { fetchAll } from '@/shared/api/recordApi';
 import { PROCURE_LISTS } from '../procureForms';
 import RowForm from './RowForm';
 import IconAction from './IconAction';
+
+import './DetailTab.css';
 
 const LABELS = { RequestedText: 'Diminta', LineStatus: 'Status', IsNeedSurvey: 'Wajib Survey' };
 
@@ -33,10 +35,17 @@ export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, do
   const index = rows.findIndex((r) => r.id === selected);
   const row = rows[index];
   const extra = tab.info || [];
+  const isChild = !tabs;
+  const firstLoad = useRef(true);
 
   useEffect(() => {
     fetchAll(tab.table, `$filter=${tab.parent} eq ${parentId}&$orderby=${tab.table}_ID`)
-      .then((r) => { setRows(r); setError(''); }).catch((e) => setError(e.message));
+      .then((r) => {
+        setRows(r); setError('');
+        // Tab anak yang masih kosong langsung menampilkan form isian, sekali saja
+        if (firstLoad.current && isChild && canAdd && !r.length) { setSelected(null); setView('grid'); }
+        firstLoad.current = false;
+      }).catch((e) => setError(e.message));
   }, [tab.table, tab.parent, parentId, version]);
 
   const open = (id) => { setSelected(id); setView('grid'); };
@@ -84,7 +93,7 @@ export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, do
       ) : (
         <div className="proc-grid">
           {(selected === null || row) && (
-            <RowForm key={row ? `${row.id}-${row.Updated}` : 'new'} tab={tab} row={row} parentId={parentId} doc={doc} options={options} act={act} busy={busy} onDone={toTable}
+            <RowForm key={row ? `${row.id}-${row.Updated}` : 'new'} used={new Set(rows.map((r) => fkId(r.M_Product_ID)))} tab={tab} row={row} parentId={parentId} doc={doc} options={options} act={act} busy={busy} onDone={toTable}
               nav={row && { text: `${index + 1} / ${rows.length}`, prev: rows[index - 1] && (() => setSelected(rows[index - 1].id)), next: rows[index + 1] && (() => setSelected(rows[index + 1].id)) }} />
           )}
           {row && tab.child && (

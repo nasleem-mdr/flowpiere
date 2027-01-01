@@ -9,11 +9,13 @@ import Field from './Field';
 import DetailTab from './DetailTab';
 import IconAction from './IconAction';
 import CopyPlans from './CopyPlans';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 import useFillHeight from '@/shared/hooks/useFillHeight';
 import { btn, dark, body } from './common';
 import { DOCS, loadOptions, runProcess } from '../procureForms';
 import '@/css/PermitContainer.css';
 import '@/css/Procure.css';
+import ConfirmModal from '@/features/master/product/components/ConfirmModal';
 
 function Sheet({ kind }) {
   const { title, table, path, fields, tabs } = DOCS[kind];
@@ -27,6 +29,7 @@ function Sheet({ kind }) {
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const [pending, setPending] = useState(null); // doc-action yang menunggu konfirmasi
   const fail = (e) => setMessage({ error: true, text: e.message });
   const status = doc ? fkId(doc.DocStatus) : 'DR';
   const open = ['DR', 'NA', 'IN'].includes(status);
@@ -57,8 +60,13 @@ function Sheet({ kind }) {
     return `${title} disimpan`;
   });
   const action = (code, label) => (
-    <button type="button" className={btn} style={dark} disabled={busy} onClick={() => window.confirm(`${label} dokumen ini?`) && act(async () => { await save(table, id, { 'doc-action': code }); return `${label} diproses`; })}>{label}</button>
+    <button type="button" className={btn} style={dark} disabled={busy} onClick={() => setPending({ code, label })}>{label}</button>
   );
+  const runAction = () => {
+    const { code, label } = pending;
+    setPending(null); // ditutup dulu supaya tidak bisa diklik dua kali
+    act(async () => { await save(table, id, { 'doc-action': code }); return `${label} diproses`; });
+  };
   const tab = tabs[tabIndex];
   const [pageRef, pageHeight] = useFillHeight();
 
@@ -70,10 +78,12 @@ function Sheet({ kind }) {
             <h1 className="font-bold uppercase">{title}</h1>
             <p>{doc ? `${doc.DocumentNo} / ${doc.DocStatus?.identifier || status}` : 'Dokumen baru'}</p>
           </div>
-          <select aria-label={`Buka ${title}`} className={inputCls} value={id || ''} onChange={(e) => navigate(e.target.value ? `${path}/${e.target.value}` : path)}>
-            <option value="">Dokumen baru</option>
-            {docs.map((d) => <option key={d.id} value={d.id}>{d.DocumentNo} {d.Description}</option>)}
-          </select>
+          <RecordNav ids={docs.map((d) => d.id)} current={id} disabled={busy} onOpen={(docId) => navigate(`${path}/${docId}`)}>
+            <select aria-label={`Buka ${title}`} className={inputCls} value={id || ''} onChange={(e) => navigate(e.target.value ? `${path}/${e.target.value}` : path)}>
+              <option value="">Dokumen baru</option>
+              {docs.map((d) => <option key={d.id} value={d.id}>{d.DocumentNo} {d.Description}</option>)}
+            </select>
+          </RecordNav>
           <IconAction action="save" label="Simpan dokumen" disabled={busy || !open} onClick={saveHeader} />
           {doc && open && action('CO', 'Complete')}
           {status === 'CO' && action('RE', 'Reactivate')}
@@ -92,6 +102,8 @@ function Sheet({ kind }) {
           </section>
         )}
       </div>
+      <ConfirmModal isOpen={!!pending} title={`${pending?.label} ${title}`} message={`${pending?.label} dokumen ${doc?.DocumentNo}?`}
+        confirmLabel={pending?.label} onConfirm={runAction} onCancel={() => setPending(null)} />
     </div>
   );
 }

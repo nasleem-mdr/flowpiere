@@ -41,3 +41,15 @@
 
 /* Tombol ikon: persegi, ukuran sama di toolbar, baris tab, dan form */
 .permit-page.proc-page .permit-btn.proc-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; }
+
+/* Navigator dokumen: |< [pilih] >| dalam satu kotak */
+.permit-page.proc-page .record-nav { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px; }
+.permit-page.proc-page .record-nav button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; }
+.permit-page.proc-page .record-nav button:hover:not(:disabled) { background: #e2e8f0; }
+.permit-page.proc-page .record-nav button:disabled { opacity: 0.35; cursor: default; }
+.permit-page.proc-page .record-nav select { min-width: 0; }
+
+@media (max-width: 640px) {
+  .permit-page.proc-page .record-nav { width: 100%; }
+  .permit-page.proc-page .record-nav select { flex: 1; }
+}

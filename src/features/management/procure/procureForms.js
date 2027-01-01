@@ -51,7 +51,7 @@ export const DOCS = {
           ['LocationName', 'Lokasi', 'text'], ['NSP_Finding', 'Identifikasi Awal', 'textarea', true], ['NSP_Target', 'Hasil Diharapkan', 'textarea'],
           ['NSP_ResultStatus', 'Status Hasil', 'select', false, 'nspResult'], ['NSP_Realization', 'Realisasi / Penyebab', 'textarea'],
           ['NSP_FollowUp', 'Tindak Lanjut', 'textarea']] },
-      { label: 'Resource', table: 'nsp_workplanline',
+      { label: 'Resource', table: 'nsp_workplanline', picker: 'M_Product_ID',
         fields: [['NSP_WorkPlanScope_ID', 'Ruang Lingkup', 'ref', false, 'scopes'], ['Description', 'Kebutuhan', 'text', true],
           ['M_Product_ID', 'Product', 'ref', false, 'products'], ['C_UOM_ID', 'UOM', 'ref', true, 'uoms'], ['Qty', 'Qty', 'number', true],
           ['QtyStock', 'Qty Stok', 'number'], ['IsNeedSurvey', 'Perlu Survey', 'check']] },
