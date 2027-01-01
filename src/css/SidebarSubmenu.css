@@ -1,0 +1,45 @@
+/* Header group memakai class .nav-item, jadi jarak, icon, dan font-nya sama
+   dengan menu langsung (mis. Dashboard). Di sini hanya reset gaya bawaan button.
+   :where() membuat aturan ini selalu kalah dari .nav-item di Sidebar.css. */
+:where(button.sidebar-subgroup-header) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-subgroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-subgroup-header .nav-label {
+  flex: 1;
+}
+
+.sidebar-subgroup-header.has-active {
+  color: #2dd4bf;
+}
+
+/* Submenu menjorok dengan garis penanda */
+.sidebar-subgroup-items {
+  margin-left: 26px;
+  border-left: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+/* Submenu dibuat lebih ringkas agar label tidak mudah turun baris */
+.sidebar .sidebar-subgroup-items .nav-item.sub-item {
+  gap: 8px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  padding-left: 10px;
+  padding-right: 8px;
+  font-size: 13px;
+}
+
+.sidebar .sidebar-subgroup-items .sub-item .nav-icon svg {
+  width: 17px;
+  height: 17px;
+}

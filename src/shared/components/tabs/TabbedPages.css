@@ -1,8 +1,18 @@
 .content:has(> .tabbed) { overflow: hidden; }
-.tabbed { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tabbar { display: flex; gap: 2px; padding: 4px 8px 0; overflow-x: auto; flex-shrink: 0; border-bottom: 1px solid #c4c4c4; }
-.tab { display: flex; align-items: center; flex-shrink: 0; background: #cfcfcf; border-radius: 6px 6px 0 0; }
+/* row-reverse: tabbar (anak pertama) tampil di sisi kanan */
+.tabbed { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: row-reverse; }
+.tabbar { display: flex; flex-direction: column; gap: 2px; width: 34px; padding: 8px 4px 8px 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; flex-shrink: 0; border-left: 1px solid #c4c4c4; }
+.tab { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; background: #cfcfcf; border-radius: 0 6px 6px 0; }
 .tab.is-active { background: #fff; font-weight: 600; }
-.tab button { background: none; border: 0; padding: 7px 8px; cursor: pointer; font: inherit; font-size: 13px; color: #222; }
-.tabpane { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.tab button { background: none; border: 0; padding: 6px 7px; cursor: pointer; font: inherit; font-size: 13px; line-height: 1.2; color: #222; }
+.tab button[role='tab'] { writing-mode: vertical-rl; padding: 10px 7px; max-height: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tabpane { flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .tabpane[hidden] { display: none; }
+
+/* HP: lebar layar lebih berharga daripada tinggi, tab kembali ke atas */
+@media (max-width: 768px) {
+  .tabbed { flex-direction: column; }
+  .tabbar { flex-direction: row; width: auto; padding: 4px 8px 0; overflow-x: auto; overflow-y: hidden; border-left: 0; border-bottom: 1px solid #c4c4c4; }
+  .tab { flex-direction: row; border-radius: 6px 6px 0 0; }
+  .tab button[role='tab'] { writing-mode: horizontal-tb; padding: 7px 8px; max-height: none; }
+}

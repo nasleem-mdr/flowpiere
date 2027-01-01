@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { LogoIconW } from '@/shared/components/icon';
-import { getMenuSections } from '@/config/menuConfig';
+import { getMenuSections, groupIcons } from '@/config/menuConfig';
 import { useAccess } from '@/context/AccessContext';
 import '@/css/Sidebar.css';
+import '@/css/SidebarSubmenu.css';
 
-const menuSections = getMenuSections(['procurement', 'procure', 'hse', 'sales', 'payment', 'linkreport', 'master', 'request']);
+const menuSections = getMenuSections(['procurement', 'hse', 'sales', 'payment', 'linkreport', 'master', 'request']);
 
 const MOBILE_BREAKPOINT = 768;
 
@@ -26,6 +27,29 @@ function useIsMobile(breakpoint = MOBILE_BREAKPOINT) {
 
   return isMobile;
 }
+
+// Susun item menjadi: item biasa, atau submenu { group, items }
+function buildEntries(items) {
+  const entries = [];
+  const groups = new Map();
+
+  items.forEach((item) => {
+    if (!item.group) {
+      entries.push(item);
+      return;
+    }
+    if (!groups.has(item.group)) {
+      const entry = { group: item.group, items: [] };
+      groups.set(item.group, entry);
+      entries.push(entry);
+    }
+    groups.get(item.group).items.push(item);
+  });
+
+  return entries;
+}
+
+const groupId = (sectionKey, group) => `${sectionKey}:${group}`;
 
 const ChevronIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -59,8 +83,75 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }) {
     Object.fromEntries(menuSections.map(s => [s.sectionKey, !!s.defaultCollapsed]))
   );
 
+  // Submenu tertutup secara default
+  const [openGroups, setOpenGroups] = useState({});
+
+  // Buka otomatis section dan submenu dari halaman yang sedang aktif
+  useEffect(() => {
+    for (const section of menuSections) {
+      const active = section.items.find(item => item.path === location.pathname);
+      if (!active) continue;
+
+      setCollapsedSections(prev => ({ ...prev, [section.sectionKey]: false }));
+      if (active.group) {
+        setOpenGroups(prev => ({ ...prev, [groupId(section.sectionKey, active.group)]: true }));
+      }
+      break;
+    }
+  }, [location.pathname]);
+
   const toggleSection = (sectionKey) => {
     setCollapsedSections(prev => ({ ...prev, [sectionKey]: !prev[sectionKey] }));
+  };
+
+  const toggleGroup = (id) => {
+    setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const renderItem = (item, isSubItem = false) => (
+    <Link
+      key={item.path}
+      to={item.path}
+      onClick={() => setIsCollapsed(true)}
+      className={[
+        'nav-item',
+        isSubItem ? 'sub-item' : '',
+        location.pathname === item.path ? 'active' : '',
+      ].filter(Boolean).join(' ')}
+      data-tooltip={item.label}
+    >
+      <div className="nav-icon">{item.icon}</div>
+      {!compact && <span className="nav-label">{item.label}</span>}
+    </Link>
+  );
+
+  const renderGroup = (sectionKey, { group, items }) => {
+    const id = groupId(sectionKey, group);
+    const isOpen = !!openGroups[id];
+    const hasActive = items.some(item => item.path === location.pathname);
+
+    return (
+      <div key={id} className="sidebar-subgroup">
+        <button
+          type="button"
+          className={`nav-item sidebar-subgroup-header ${hasActive ? 'has-active' : ''}`}
+          onClick={() => toggleGroup(id)}
+          aria-expanded={isOpen}
+        >
+          <div className="nav-icon">{groupIcons[group]}</div>
+          <span className="nav-label">{group}</span>
+          <span className={`section-chevron ${isOpen ? '' : 'closed'}`}>
+            <ChevronIcon />
+          </span>
+        </button>
+
+        {isOpen && (
+          <div className="sidebar-subgroup-items">
+            {items.map(item => renderItem(item, true))}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const wrapperClass = [
@@ -143,44 +234,41 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }) {
         </div>
 
         <nav className="sidebar-nav">
-          {menuSections.map((section, index) => {
-            const visibleItems = section.items.filter(item => !item.windowKey || canView(item.windowKey));
-            if (visibleItems.length === 0) return null;
+          {menuSections
+            .map(section => ({
+              ...section,
+              items: section.items.filter(item => !item.windowKey || canView(item.windowKey)),
+            }))
+            .filter(section => section.items.length > 0)
+            .map((section, index) => {
+              const isSectionCollapsed = !!collapsedSections[section.sectionKey];
 
-            const isSectionCollapsed = !!collapsedSections[section.sectionKey];
+              return (
+                <div key={section.sectionKey} className="sidebar-section">
+                  {index > 0 && <hr className="sidebar-divider" />}
 
-            return (
-              <div key={section.sectionKey} className="sidebar-section">
-                {index > 0 && <hr className="sidebar-divider" />}
+                  {!compact && (
+                    <button
+                      className="sidebar-section-header"
+                      onClick={() => toggleSection(section.sectionKey)}
+                      aria-expanded={!isSectionCollapsed}
+                    >
+                      <span className="sidebar-section-title">{section.sectionLabel}</span>
+                      <span className={`section-chevron ${isSectionCollapsed ? 'closed' : ''}`}>
+                        <ChevronIcon />
+                      </span>
+                    </button>
+                  )}
 
-                {!compact && (
-                  <button
-                    className="sidebar-section-header"
-                    onClick={() => toggleSection(section.sectionKey)}
-                    aria-expanded={!isSectionCollapsed}
-                  >
-                    <span className="sidebar-section-title">{section.sectionLabel}</span>
-                    <span className={`section-chevron ${isSectionCollapsed ? 'closed' : ''}`}>
-                      <ChevronIcon />
-                    </span>
-                  </button>
-                )}
+                  {/* Mode ikon: semua item tampil rata, tanpa submenu */}
+                  {compact && section.items.map(item => renderItem(item))}
 
-                {(compact || !isSectionCollapsed) && visibleItems.map((item) => (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setIsCollapsed(true)}
-                    className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
-                    data-tooltip={item.label}
-                  >
-                    <div className="nav-icon">{item.icon}</div>
-                    {!compact && <span className="nav-label">{item.label}</span>}
-                  </Link>
-                ))}
-              </div>
-            );
-          })}
+                  {!compact && !isSectionCollapsed && buildEntries(section.items).map(entry =>
+                    entry.items ? renderGroup(section.sectionKey, entry) : renderItem(entry)
+                  )}
+                </div>
+              );
+            })}
         </nav>
       </aside>
     </div>

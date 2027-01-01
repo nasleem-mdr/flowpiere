@@ -1,4 +1,5 @@
-import { TbClockHour4, TbChartBar, TbClipboardList, TbEye, TbAlertTriangle, TbGridDots } from 'react-icons/tb';
+import { TbClockHour4, TbChartBar, TbClipboardList, TbEye, TbAlertTriangle, TbGridDots, TbCalendarEvent, TbArrowsExchange, TbDatabase, TbUsersGroup } from 'react-icons/tb';
+
 import { 
     HomeIcon, 
     ImportIcon, 
@@ -41,6 +42,17 @@ import { BiPurchaseTagAlt } from "react-icons/bi";
 import { TbCreditCardHand } from "react-icons/tb";
 import { SafeBoxIcon } from '../shared/components/icon';
 
+// Properti `group` pada item = nama submenu. Item tanpa `group` tampil langsung di bawah section.
+// Urutan submenu mengikuti urutan item pertama di tiap group.
+// Icon untuk header submenu; nama harus sama dengan nilai `group` pada item
+export const groupIcons = {
+    'Planning': <TbCalendarEvent size={20}/>,
+    'Setup': <TbDatabase size={20}/>,
+    'Transaksi': <TbArrowsExchange size={20}/>,
+    'Data Master': <TbDatabase size={20}/>,
+    'User & Akses': <TbUsersGroup size={20}/>,
+};
+
 export const menuSections = [ 
     {
         sectionKey: 'procurement',
@@ -48,23 +60,17 @@ export const menuSections = [
         defaultCollapsed: true,
         items: [
             { key: 'dashboard',     windowKey: 'dashboard',    path: '/dashboard',      label: 'Dashboard',     icon: <HomeIcon /> },
-            { key: 'requisition',   windowKey: 'requisition',  path: '/requisition',    label: 'Requisition',   icon: <RequisitionIcon /> },
-            { key: 'purchasing',    windowKey: 'purchasing',   path: '/purchasing',     label: 'Purchasing',    icon: <ShoppingCartIcon /> },
-            { key: 'purchasingCash',    windowKey: 'purchasingCash',   path: '/purchasing-cash',     label: 'Cash Purchasing',    icon: <MdOutlinePayments size={24} /> },
-            { key: 'goodsReceipt',  windowKey: 'goodsReceipt', path: '/goods-receipt', label: 'Goods Receipt', icon: <DeliveryIcon /> },
-            { key: 'internalUse',   windowKey: 'internalUse',  path: '/internal-use',  label: 'Internal Use',  icon: <UserTake /> },
-            { key: 'vendorInvoice',   windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice',  icon: <VendorIcon /> },
-            { key: 'paymentVendor',   windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',  icon: <MdOutlinePayments size={24} /> },
-        ]
-    },
-    {
-        sectionKey: 'procure',
-        sectionLabel: 'Procurement Survey',
-        defaultCollapsed: true,
-        items: [
-            { key: 'procureWorkPlan', windowKey: 'procureWorkPlan', path: '/procure/work-plan', label: 'Rencana Kerja', icon: <TbClipboardList size={24}/> },
-            { key: 'procureSurvey', windowKey: 'procureSurvey', path: '/procure/survey', label: 'Survey Procurement', icon: <TbClipboardList size={24}/> },
-            { key: 'procureReport', windowKey: 'procureReport', path: '/procure/report', label: 'Laporan RK', icon: <TbClipboardList size={24}/> },
+
+            { group: 'Planning', key: 'requisition',     windowKey: 'requisition',     path: '/requisition',        label: 'Requisition',        icon: <RequisitionIcon /> },
+            { group: 'Planning', key: 'procureWorkPlan', windowKey: 'procureWorkPlan', path: '/procure/work-plan',  label: 'Rencana Kerja',      icon: <TbClipboardList size={24}/> },
+            { group: 'Planning', key: 'procureSurvey',   windowKey: 'procureSurvey',   path: '/procure/survey',     label: 'Survey Procurement', icon: <TbClipboardList size={24}/> },
+            
+            { group: 'Transaksi', key: 'purchasing',     windowKey: 'purchasing',     path: '/purchasing',      label: 'Purchasing',       icon: <ShoppingCartIcon /> },
+            { group: 'Transaksi', key: 'purchasingCash', windowKey: 'purchasingCash', path: '/purchasing-cash', label: 'Cash Purchasing',  icon: <MdOutlinePayments size={24} /> },
+            { group: 'Transaksi', key: 'goodsReceipt',   windowKey: 'goodsReceipt',   path: '/goods-receipt',   label: 'Goods Receipt',    icon: <DeliveryIcon /> },
+            { group: 'Transaksi', key: 'internalUse',    windowKey: 'internalUse',    path: '/internal-use',    label: 'Internal Use',     icon: <UserTake /> },
+            { group: 'Transaksi', key: 'vendorInvoice',  windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice', icon: <VendorIcon /> },
+            { group: 'Transaksi', key: 'paymentVendor',  windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',   icon: <MdOutlinePayments size={24} /> },
         ]
     },
     {
@@ -73,14 +79,16 @@ export const menuSections = [
         defaultCollapsed: true,
         items: [
             { key: 'hseDashboard', windowKey: 'hseDashboard', path: '/hse/dashboard', label: 'Dashboard HSE', icon: <TbChartBar size={24}/> },
-            { key: 'hseManHours', windowKey: 'hseManHours', path: '/hse/man-hours', label: 'Man Hours', icon: <TbClockHour4 size={24}/> },
-            { key: 'hseRiskSetup', windowKey: 'hseRiskSetup', path: '/hse/risk-setup', label: 'Risk and Role Setup', icon: <TbGridDots size={24}/> },
-            { key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle size={24}/> },
-            { key: 'hseJsa', windowKey: 'hseJsa', path: '/hse/jsa', label: 'JSA', icon: <TbClipboardList size={24}/> },
-            { key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList size={24}/> },
-            { key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye size={24}/> },
-            { key: 'hseIncident', windowKey: 'hseIncident', path: '/hse/incident', label: 'Incident', icon: <TbAlertTriangle size={24}/> },
-            { key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand size={24}/> },
+
+            { group: 'Setup', key: 'hseRiskSetup', windowKey: 'hseRiskSetup', path: '/hse/risk-setup', label: 'Risk and Role Setup', icon: <TbGridDots size={24}/> },
+            { group: 'Setup', key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle size={24}/> },
+            { group: 'Setup', key: 'hseJsa', windowKey: 'hseJsa', path: '/hse/jsa', label: 'JSA', icon: <TbClipboardList size={24}/> },
+            { group: 'Setup', key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList size={24}/> },
+
+            { group: 'Transaksi', key: 'hseManHours', windowKey: 'hseManHours', path: '/hse/man-hours', label: 'Man Hours', icon: <TbClockHour4 size={24}/> },
+            { group: 'Transaksi', key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye size={24}/> },
+            { group: 'Transaksi', key: 'hseIncident', windowKey: 'hseIncident', path: '/hse/incident', label: 'Incident', icon: <TbAlertTriangle size={24}/> },
+            { group: 'Transaksi', key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand size={24}/> },
         ]
     },
     {
@@ -113,13 +121,13 @@ export const menuSections = [
             { key: 'bankStatement',   windowKey: 'bankStatement',  path: '/bank-statement',  label: 'Bank/Cash Statement',  icon: <BankIcon /> },
             { key: 'bankTransfer',    windowKey: 'bankTransfer',   path: '/bank-transfer',   label: 'Bank Transfer',  icon: <TransferIcon /> },
             { key: 'cashierClosing',  windowKey: 'cashierClosing', path: '/cashier-closing', label: 'Cashier Closing',  icon: <SafeBoxIcon /> },
-            ]
+        ]
     },
     {
         sectionKey: 'reportpro',
         sectionLabel: 'Procurement Report',
         defaultCollapsed: true,
-            items: [
+        items: [
             { key: 'requisition-list', windowKey: 'requisitionList', borderTop: true, path: '/requisition-list',  label: 'Requisition List',    icon: <PiGitPullRequestBold /> },
             { key: 'purchasing-list',  windowKey: 'purchasingList',  path: '/purchasing-list',   label: 'Purchasing List',     icon: <BiPurchaseTagAlt /> },
             { key: 'purchaseOrderDetail',  windowKey: 'purchaseOrderDetail',  path: '/purchase-order-detail',   label: 'Purchasing Order Detail',     icon: <BiPurchaseTagAlt /> },
@@ -133,7 +141,7 @@ export const menuSections = [
         sectionKey: 'reportsales',
         sectionLabel: 'Sales Report',
         defaultCollapsed: true,
-            items: [
+        items: [
             { key: 'posOrderList', windowKey: 'posOrderList',  path: '/posorder-list',  label: 'POS Order List',   icon: <PiCashRegister /> },
             { key: 'salesOrderDetailReport', windowKey: 'salesOrderDetailReport',  path: '/salesorder-detailreport',  label: 'POS Order Detail List',   icon: <PiCashRegister /> },
             { key: 'shipmentCustomerReport', windowKey: 'shipmentCustomerReport', path: '/shipment-customer-report', label: 'Shipment (Customer) Report', icon: <LiaPeopleCarrySolid /> },
@@ -146,15 +154,16 @@ export const menuSections = [
         sectionKey: 'linkreport',
         sectionLabel: 'All Report',
         defaultCollapsed: true,
-            items: [
+        items: [
             { key: 'dashboardMenu', windowKey: 'dashboardMenu',  path: '/dashboard-menu',  label: 'Report Dashboard',   icon: <SiGoogleanalytics size={24} /> },
+            { key: 'procureReport',   windowKey: 'procureReport',   path: '/procure/report',     label: 'Laporan RK',         icon: <TbClipboardList size={24}/> },
         ]
     },
     {
         sectionKey: 'financialreport',
         sectionLabel: 'Financial Report',
         defaultCollapsed: true,
-            items: [
+        items: [
             { key: 'financialReport', windowKey: 'financialReport',  path: '/financial-report',  label: 'Financial Report',   icon: <PiPresentationChart /> },
             { key: 'generalLedger', windowKey: 'generalLedger',  path: '/general-ledger',  label: 'General Ledger',   icon: <PiPresentationChart /> },
             { key: 'statementList', windowKey: 'statementList',  path: '/statement-list',  label: 'Bank Statement',   icon: <PiPresentationChart /> },
@@ -168,11 +177,11 @@ export const menuSections = [
         sectionLabel: 'Master',
         defaultCollapsed: true,
         items: [
-            { key: 'businessPartner', windowKey: 'businessPartner', path: '/business-partner', label: 'Business Partner', icon: <PartnerIcon /> },
-            { key: 'product',         windowKey: 'product',         path: '/product',          label: 'Products',        icon: <BoxIcon /> },
-            { key: 'productImport',         windowKey: 'productImport',         path: '/product-import',          label: 'Products Import',        icon: <ImportIcon /> },
-            { key: 'userManagement', windowKey: 'userManagement', path: '/user-management', label: 'Manajemen User', icon: <UserIcon /> },
-            { key: 'roleManagement', windowKey: 'roleManagement', path: '/role-management', label: 'Manajemen Role', icon: <RoleIcon /> }, 
+            { group: 'Data Master', key: 'businessPartner', windowKey: 'businessPartner', path: '/business-partner', label: 'Business Partner', icon: <PartnerIcon /> },
+            { group: 'Data Master', key: 'product',         windowKey: 'product',         path: '/product',          label: 'Products',        icon: <BoxIcon /> },
+            { group: 'Data Master', key: 'productImport',   windowKey: 'productImport',   path: '/product-import',   label: 'Products Import', icon: <ImportIcon /> },
+            { group: 'User & Akses', key: 'userManagement', windowKey: 'userManagement', path: '/user-management', label: 'Manajemen User', icon: <UserIcon /> },
+            { group: 'User & Akses', key: 'roleManagement', windowKey: 'roleManagement', path: '/role-management', label: 'Manajemen Role', icon: <RoleIcon /> }, 
         ]
     }
 ];
