@@ -35,7 +35,7 @@ export default function PersonnelTemplateTab() {
         {(person) => (person
           ? (
             <TemplateLines key={person.id} table="hse_personneldetail" parent={['HSE_PersonnelTemplate_ID', person.id]} fields={CERTIFICATE}
-              order="Created" defaults={NEW_CERTIFICATE} title="Sertifikat" noun="sertifikat" nameOf={nameOf} validate={validate} minWidth={900} />
+              order="Created" defaults={NEW_CERTIFICATE} title="Sertifikat" noun="sertifikat" nameOf={nameOf} validate={validate} />
           )
           : <p className="border-t-2 border-cyan-300 p-6 text-center text-sm text-neutral-500">Simpan data personel dulu, lalu isi sertifikatnya di sini.</p>)}
       </TemplateRecordPage>

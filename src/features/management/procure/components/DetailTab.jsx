@@ -7,7 +7,7 @@ import IconAction from './IconAction';
 
 import './DetailTab.css';
 
-const LABELS = { RequestedText: 'Diminta', LineStatus: 'Status', IsNeedSurvey: 'Wajib Survey' };
+const LABELS = { RequestedText: 'Diminta', NSP_ResourceType: 'Jenis', LineStatus: 'Status', IsNeedSurvey: 'Wajib Survey' };
 
 function cell(row, [name, , type, , source], options) {
   const v = row[name];
@@ -26,7 +26,7 @@ function cell(row, [name, , type, , source], options) {
 const info = (row, f) => (f === 'IsNeedSurvey' ? (row[f] === true || row[f] === 'Y' ? '✓' : '') : row[f]?.identifier ?? row[f] ?? '');
 
 // Satu tab detail ala window iDempiere: Table (daftar) atau Grid (form satu record)
-export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, doc, options, act, busy, version }) {
+export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, doc, options, act, busy, version, actions }) {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
   const [view, setView] = useState('table');
@@ -39,7 +39,7 @@ export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, do
   const firstLoad = useRef(true);
 
   useEffect(() => {
-    fetchAll(tab.table, `$filter=${tab.parent} eq ${parentId}&$orderby=${tab.table}_ID`)
+    fetchAll(tab.table, `$filter=${tab.parent} eq ${parentId}${tab.type ? ` and NSP_ResourceType eq '${tab.type}'` : ''}&$orderby=${tab.table}_ID`)
       .then((r) => {
         setRows(r); setError('');
         // Tab anak yang masih kosong langsung menampilkan form isian, sekali saja
@@ -59,9 +59,10 @@ export default function DetailTab({ tab, tabs, tabIndex = 0, onTab, parentId, do
     <>
       <div className="permit-tabs border-b border-slate-300">
         {(tabs || [tab]).map((t, i) => (
-          <button type="button" key={t.table} aria-pressed={i === tabIndex} onClick={() => onTab?.(i)}>{t.label}</button>
+          <button type="button" key={t.label} aria-pressed={i === tabIndex} onClick={() => onTab?.(i)}>{t.label}</button>
         ))}
         <span className="proc-spacer" />
+        {actions}
         {canAdd && <IconAction action="add" label={`Tambah ${tab.label}`} disabled={busy} onClick={() => open(null)} />}
         <span className="proc-view" role="group" aria-label="Mode tampilan">
           <button type="button" aria-pressed={view === 'grid'} disabled={!rows.length && !canAdd} onClick={showGrid}>Grid</button>

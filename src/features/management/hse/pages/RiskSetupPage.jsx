@@ -1,21 +1,14 @@
 import React, { useState } from 'react';
 import '@/css/PermitContainer.css';
 import '@/css/RiskSetup.css';
-import '@/css/HseDashboard.css';
 import '@/css/ManHours.css';
-import '@/css/RoleSetup.css';
 import RoleSetupTab from '../components/RoleSetupTab';
 import ConfirmModal from '../components/ConfirmModal';
 import IconButton from '../components/IconButton';
+import PageHead, { sidePadding } from '../components/PageHead';
 import { fieldCls, fieldStyle } from '../components/PermitHeaderForm';
 import RiskMatrixDetail, { LEVELS, levelName } from '../components/RiskMatrixDetail';
 import useRiskSetup from '../hooks/useRiskSetup';
-import useFillHeight from '@/shared/hooks/useFillHeight';
-
-const actionCls = 'text-xs font-bold uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
-// Warna dan radius ditulis sebagai style agar tidak ditimpa CSS global pada <button>
-const actionStyle = { padding: '5px 9px', background: '#000000', color: '#ffffff', borderRadius: 4 };
-const sidePadding = 'clamp(16px, 4vw, 56px)';
 
 function RiskTab() {
   const data = useRiskSetup();
@@ -25,7 +18,6 @@ function RiskTab() {
   const [drafts, setDrafts] = useState({});
   const [size, setSize] = useState({ likelihood: 5, severity: 5 });
   const [confirming, setConfirming] = useState(false);
-  const [pageRef, height] = useFillHeight();
 
   const level = LEVELS[index][0];
   const bands = data.bands.filter((b) => b.orgId === org);
@@ -49,28 +41,20 @@ function RiskTab() {
   );
 
   return (
-    <div ref={pageRef} className="permit-page rs-page bg-slate-50 text-neutral-900" style={{ height, overflowY: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
+    <div className="permit-page rs-page bg-slate-50 text-neutral-900" style={{ height: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
-        {/* Satu baris seperti IncidentPage: judul, navigasi, aksi */}
-        <header className="rs-head flex flex-wrap items-center gap-3 border-b-2 border-cyan-300" style={{ padding: '12px 32px 12px 38px' }}>
-          <div style={{ marginRight: 12 }}>
-            <h1 style={{ margin: 0, fontSize: 16, fontWeight: 800, textTransform: 'uppercase' }}>Risk Setup</h1>
-            <p style={{ margin: 0, fontSize: 12 }}>Rentang skor Risk Level dan Risk Matrix</p>
-          </div>
-          <div className="flex flex-1 flex-wrap items-center justify-center gap-2 text-xs">
-              <IconButton icon="first" label="Record pertama" size={26} disabled={index === 0} onClick={() => setIndex(0)} />
-              <IconButton icon="prev" label="Record sebelumnya" size={26} disabled={index === 0} onClick={() => setIndex(index - 1)} />
-              <span className="tabular-nums">{index + 1}/{LEVELS.length}</span>
-              <IconButton icon="next" label="Record berikutnya" size={26} disabled={index === LEVELS.length - 1} onClick={() => setIndex(index + 1)} />
-              <IconButton icon="last" label="Record terakhir" size={26} disabled={index === LEVELS.length - 1} onClick={() => setIndex(LEVELS.length - 1)} />
-            <select aria-label="Buka Risk Level" className={fieldCls} style={{ width: 160, padding: '4px 8px', fontSize: 11 }} value={index} onChange={(e) => setIndex(Number(e.target.value))}>
-              {LEVELS.map(([v, name], i) => <option key={v} value={i}>{name}{bands.some((b) => b.RiskLevel === v) ? '' : ' (belum dibuat)'}</option>)}
-            </select>
-          </div>
-          <button type="submit" form="rs-header" className={`rs-action ${actionCls}`} style={actionStyle} disabled={data.busy || (!!band && !dirty)}>Simpan</button>
-          <button type="button" className={`rs-action ${actionCls}`} style={actionStyle} disabled={data.busy || unsaved || !validSize || !data.bands.length}
-            title={unsaved ? 'Simpan perubahan Risk Level dulu' : undefined} onClick={() => setConfirming(true)}>Generate Matrix</button>
-        </header>
+        <PageHead title="Risk Setup" text="Rentang skor Risk Level dan Risk Matrix.">
+          <IconButton icon="first" label="Record pertama" size={32} disabled={index === 0} onClick={() => setIndex(0)} />
+          <IconButton icon="prev" label="Record sebelumnya" size={32} disabled={index === 0} onClick={() => setIndex(index - 1)} />
+          <select aria-label="Buka Risk Level" className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={index} onChange={(e) => setIndex(Number(e.target.value))}>
+            {LEVELS.map(([v, name], i) => <option key={v} value={i}>{name}{bands.some((b) => b.RiskLevel === v) ? '' : ' (belum dibuat)'}</option>)}
+          </select>
+          <IconButton icon="next" label="Record berikutnya" size={32} disabled={index === LEVELS.length - 1} onClick={() => setIndex(index + 1)} />
+          <IconButton icon="last" label="Record terakhir" size={32} disabled={index === LEVELS.length - 1} onClick={() => setIndex(LEVELS.length - 1)} />
+          <IconButton icon="save" label="Simpan" variant="add" type="submit" form="rs-header" disabled={data.busy || (!!band && !dirty)} />
+          <IconButton icon="generate" label={unsaved ? 'Simpan perubahan Risk Level dulu' : 'Generate Matrix'} variant="add"
+            disabled={data.busy || unsaved || !validSize || !data.bands.length} onClick={() => setConfirming(true)} />
+        </PageHead>
 
         {data.message && <div role="alert" className={`rounded-lg text-sm ${data.message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`} style={{ margin: '16px 24px 0', padding: 12 }}>{data.message.text}</div>}
 

@@ -1,123 +1,126 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import '@/css/HseDashboard.css';
 import '@/css/ManHours.css';
+import '@/css/PermitContainer.css';
 import ConfirmModal from '../components/ConfirmModal';
-import { NumberInput, OrgSelect } from '../components/ManHoursFields';
+import IconButton from '../components/IconButton';
+import DetailView from '../components/DetailView';
+import PageHead, { sidePadding } from '../components/PageHead';
+import { fieldCls, fieldStyle } from '../components/PermitHeaderForm';
 import ManHoursGenerateModal from '../components/ManHoursGenerateModal';
 import ManHoursReviewConfirmModal from '../components/ManHoursReviewConfirmModal';
 import ManHoursStandardModal from '../components/ManHoursStandardModal';
 import useManHours, { totalHours } from '../hooks/useManHours';
 import EquipmentTemplateTab from '../components/EquipmentTemplateTab';
 import PersonnelTemplateTab from '../components/PersonnelTemplateTab';
-import useFillHeight from '@/shared/hooks/useFillHeight';
 import { num, today, toDisplayDate } from '../utils/manHoursFormat';
 
-const PARTS = [['Headcount', 'Orang'], ['HoursPerPerson', 'Jam/orang'], ['OvertimeHours', 'Lembur (jam)'], ['AbsentHours', 'Tidak hadir (jam)']];
-
-function AddForm({ orgs, busy, onAdd }) {
-  const empty = { DateDoc: today(), orgId: '', Headcount: '', HoursPerPerson: '8', OvertimeHours: '', AbsentHours: '', ManHours: '', Description: '' };
-  const [form, setForm] = useState(empty);
-  const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
-  const hasPeople = Number(form.Headcount) > 0;
-  const submit = async (e) => {
-    e.preventDefault();
-    // Form tambah tidak punya lembur/absen; keduanya diisi di daftar
-    const values = hasPeople ? form : { ...form, HoursPerPerson: '' };
-    if (await onAdd(values)) setForm(empty);
-  };
-  return (
-    <form className="mh-add" onSubmit={submit}>
-      <div className="mh-add-info">
-        <OrgSelect orgs={orgs} value={form.orgId} onChange={set('orgId')} />
-        <label><span>Tanggal</span><input type="date" required max={today()} value={form.DateDoc} onChange={set('DateDoc')} /></label>
-        <label className="mh-wide"><span>Keterangan</span><textarea rows={4} maxLength={255} value={form.Description} onChange={set('Description')} /></label>
-      </div>
-      <div className="mh-add-hours">
-        <NumberInput label="Orang/Headcount :" step="1" value={form.Headcount} onChange={set('Headcount')} />
-        <NumberInput label="Jam/Orang :" max="24" disabled={!hasPeople} value={hasPeople ? form.HoursPerPerson : ''} onChange={set('HoursPerPerson')} />
-        <hr />
-        {/* Tanpa jumlah orang (kontraktor), total diketik langsung */}
-        {hasPeople
-          ? <NumberInput label="Total Jam :" readOnly value={totalHours(form)} />
-          : <NumberInput label="Total Jam :" required value={form.ManHours} onChange={set('ManHours')} />}
-        <button type="submit" className="mh-btn" disabled={busy}>Tambah Jam</button>
-      </div>
-    </form>
-  );
-}
+const newRow = (orgId) => ({ key: `new-${Date.now()}`, DateDoc: today(), orgId, Headcount: '', HoursPerPerson: '8', OvertimeHours: '', AbsentHours: '', ManHours: '', Description: '' });
+const shiftMonth = (month, step) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1 + step, 1).toLocaleDateString('en-CA').slice(0, 7);
+};
 
 function ManualManHours() {
   const [month, setMonth] = useState(today().slice(0, 7));
   const [org, setOrg] = useState('');
+  const [news, setNews] = useState([]);
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(null);
   const [setup, setSetup] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [reviewId, setReviewId] = useState(null);
-  const [pageRef, height] = useFillHeight();
   const data = useManHours(month);
+  const thisMonth = today().slice(0, 7);
+  const january = `${month.slice(0, 4)}-01`;
   const reviewRow = data.rows.find((r) => r.id === reviewId);
   const list = data.rows.filter((r) => !org || r.orgId === org);
   const pending = list.filter((r) => !r.IsReviewed);
   const total = list.reduce((sum, r) => sum + totalHours(r), 0);
 
+  const editNew = (key, field, value) => setNews((n) => n.map((x) => (x.key === key ? { ...x, [field]: value } : x)));
+  const dropNew = (key) => setNews((n) => n.filter((x) => x.key !== key));
+  const saveNew = async (row) => {
+    const hasPeople = Number(row.Headcount) > 0;
+    if (!row.orgId || !row.DateDoc || !(hasPeople || Number(row.ManHours) > 0)) {
+      return window.alert('Lengkapi dulu: Tanggal, Organisasi, dan Orang atau Total jam.');
+    }
+    // Tanpa jumlah orang (kontraktor), total diketik langsung
+    if (await data.addRow(hasPeople ? row : { ...row, HoursPerPerson: '' })) dropNew(row.key);
+    return null;
+  };
+
+  const addNew = () => {
+    const row = newRow(org);
+    setNews((n) => [row, ...n]);
+    return row.key;
+  };
+  const isNew = (r) => !r.id;
+  const hasPeople = (r) => Number(r.Headcount) > 0;
+  // Baris tersimpan tanpa jumlah orang hanya bisa diubah total jamnya
+  const original = (r) => data.rows.find((x) => x.id === r.id);
+  const noPart = (r) => !isNew(r) && !hasPeople(original(r));
+  const part = (name, label) => ({
+    name, label, type: 'number', props: { min: 0, step: 'any' },
+    readOnly: (r) => (isNew(r) ? name !== 'Headcount' && !hasPeople(r) : noPart(r)),
+  });
+  const fields = [
+    { name: 'DateDoc', label: 'Tanggal', type: 'date', required: true, readOnly: (r) => !isNew(r), props: { max: today() }, text: (r) => toDisplayDate(r.DateDoc) },
+    { name: 'orgId', label: 'Organisasi', type: 'select', required: true, options: data.orgs, placeholder: 'Pilih...', readOnly: (r) => !isNew(r), text: (r) => r.orgName ?? data.orgs.find(([id]) => id === r.orgId)?.[1] ?? '' },
+    part('Headcount', 'Orang'), part('HoursPerPerson', 'Jam/orang'), part('OvertimeHours', 'Lembur (jam)'), part('AbsentHours', 'Tidak hadir (jam)'),
+    // Total hanya diketik bila jumlah orang tidak ada
+    { name: 'ManHours', label: 'Total jam', type: 'number', props: { min: 0, step: 'any' }, readOnly: (r) => (isNew(r) ? hasPeople(r) : !noPart(r)), text: (r) => num(totalHours(r)) },
+    { name: 'Description', label: 'Keterangan', type: 'text', props: { maxLength: 255 } },
+    { name: 'source', label: 'Sumber', type: 'text', readOnly: true, text: (r) => (r.source === 'AU' ? 'Otomatis' : 'Manual') },
+    { name: 'status', label: 'Status', type: 'text', readOnly: true, text: (r) => (isNew(r) ? 'Baru' : r.IsReviewed ? `Direview${r.reviewedBy ? ` ${r.reviewedBy}` : ''}` : 'Belum direview') },
+  ];
+  const rows = [...news, ...list.map((r) => ({ ...data.merged(r), key: r.id }))];
+
   return (
-    <div className="hsed mh-page" ref={pageRef} style={{ height }}>
-      <header className="mh-top">
-        <div className="mh-title">
-          <h1>Man Hours</h1>
-          <p>Input Manual Man hours</p>
+    <div className="border-2 border-cyan-300 bg-white">
+      <PageHead title="Man Hours" text="Pilih bulan, lalu isi Man Hours manual pada daftar di bawah.">
+        <IconButton icon="first" label="Januari" size={32} disabled={month === january} onClick={() => setMonth(january)} />
+        <IconButton icon="prev" label="Bulan sebelumnya" size={32} onClick={() => setMonth(shiftMonth(month, -1))} />
+        <input type="month" aria-label="Bulan" className={`${fieldCls} sm:!w-48`} style={fieldStyle} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        <IconButton icon="next" label="Bulan berikutnya" size={32} disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))} />
+        <IconButton icon="last" label="Bulan ini" size={32} disabled={month === thisMonth} onClick={() => setMonth(thisMonth)} />
+        <IconButton icon="generate" label="Generate Daily Man Hours" variant="add" onClick={() => setGenerating(true)} />
+        <IconButton icon="settings" label="Setup Standar" variant="add" onClick={() => setSetup(true)} />
+      </PageHead>
+
+      <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2" style={{ padding: `24px ${sidePadding}` }}>
+        <label className="flex min-w-0 flex-col gap-1 text-sm">
+          <span>Organisasi</span>
+          <select className={fieldCls} style={fieldStyle} value={org} onChange={(e) => setOrg(e.target.value)}>
+            <option value="">Semua</option>
+            {data.orgs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <div className="flex min-w-0 flex-col gap-1 text-sm">
+          <span>Total bulan ini</span>
+          <p style={{ margin: 0, padding: '8px 0' }}><strong>{num(total)}</strong> jam, {pending.length} baris belum direview</p>
         </div>
-        <div className="mh-top-actions">
-          <button type="button" className="mh-btn" onClick={() => setGenerating(true)}>Generate Daily Man Hours</button>
-          <button type="button" className="mh-btn is-dark" onClick={() => setSetup(true)}>Setup Standar</button>
-        </div>
-      </header>
-
-      {data.message && <p role="alert" className={data.message.error ? 'hsed-alert' : 'mh-ok'}>{data.message.text}</p>}
-
-      <AddForm orgs={data.orgs} busy={data.busy} onAdd={data.addRow} />
-
-      <div className="mh-toolbar">
-        <label>Bulan<input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
-        <label>Organisasi<select value={org} onChange={(e) => setOrg(e.target.value)}><option value="">Semua</option>{data.orgs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-        <p><strong>{num(total)}</strong> jam bulan ini, {pending.length} baris belum direview</p>
-        <button type="button" className="mh-btn is-plain" disabled={data.busy || !pending.length} onClick={() => setConfirming(true)}>Review semua ({pending.length})</button>
       </div>
 
-      <div className="mh-cols" aria-hidden="true">
-        {['Orang', 'Jam/orang', 'Lembur', 'Absen', 'Keterangan', 'Aksi'].map((c) => <span key={c}>{c}</span>)}
-      </div>
-
-      <div className="mh-list">
-        {data.busy && !data.rows.length && <p className="hsed-empty">Memuat…</p>}
-        {!data.busy && !list.length && <p className="hsed-empty">Belum ada Man Hours pada bulan ini.</p>}
-
-        {list.map((original) => {
-          const row = data.merged(original);
-          const dirty = !!data.drafts[row.id];
-          const hasPeople = Number(original.Headcount) > 0;
-          const date = toDisplayDate(row.DateDoc);
-          return (
-            <section key={row.id} className="mh-row" aria-label={`Man Hours ${date} ${row.orgName}`}>
-              <p className="mh-meta">
-                <span>{row.orgName}</span>
-                <span>{row.source === 'AU' ? 'Otomatis' : 'Manual'}</span>
-                <span>{date}</span>
-                <span>{row.IsReviewed ? `Direview${row.reviewedBy ? ` ${row.reviewedBy}` : ''}` : 'Belum direview'}</span>
-                <span>{num(totalHours(row))} jam</span>
-              </p>
-              {hasPeople
-                ? PARTS.map(([f, label]) => <NumberInput key={f} label={label} value={row[f]} disabled={data.busy} onChange={(e) => data.edit(row, f, e.target.value)} />)
-                : <label className="mh-total"><span>Total Man Hours</span><input type="number" min="0" step="any" inputMode="decimal" value={row.ManHours} disabled={data.busy} onChange={(e) => data.edit(row, 'ManHours', e.target.value)} /></label>}
-              <label className="mh-desc"><span>Keterangan</span><input maxLength={255} value={row.Description} disabled={data.busy} onChange={(e) => data.edit(row, 'Description', e.target.value)} /></label>
-              <div className="mh-actions">
-                <button type="button" className="mh-btn" disabled={data.busy || !dirty} onClick={() => data.saveRow(original)}>Simpan</button>
-                {!row.IsReviewed && <button type="button" className="mh-btn is-plain" disabled={data.busy} onClick={() => setReviewId(row.id)}>Review</button>}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <DetailView title="Daftar Man Hours" fields={fields} rows={rows} busy={data.busy} message={data.message}
+        onAdd={addNew} addLabel="Tambah jam" isDirty={(r) => !isNew(r) && !!data.drafts[r.id]}
+        onChange={(r, f, v) => (isNew(r) ? editNew(r.key, f, v) : data.edit(r, f, v))}
+        empty={data.busy ? 'Memuat…' : 'Belum ada Man Hours pada bulan ini. Klik tombol +.'}
+        tools={<IconButton icon="check" label={`Review semua (${pending.length})`} size={32} disabled={data.busy || !pending.length} onClick={() => setConfirming(true)} />}
+        actions={(r) => (isNew(r) ? (
+          <>
+            <IconButton icon="save" label="Simpan" variant="add" size={32} disabled={data.busy} onClick={() => saveNew(r)} />
+            <IconButton icon="trash" label="Batal" variant="remove" size={32} disabled={data.busy} onClick={() => dropNew(r.key)} />
+          </>
+        ) : (
+          <>
+            <IconButton icon="save" label="Simpan" variant="add" size={32} disabled={data.busy || !data.drafts[r.id]} onClick={() => data.saveRow(original(r))} />
+            {!r.IsReviewed && <>
+              <IconButton icon="check" label="Review" size={32} disabled={data.busy} onClick={() => setReviewId(r.id)} />
+              <IconButton icon="trash" label="Hapus" variant="remove" size={32} disabled={data.busy} onClick={() => setRemoving(original(r))} />
+            </>}
+          </>
+        ))} />
 
       {setup && <ManHoursStandardModal orgs={data.orgs} standards={data.standards} busy={data.busy} message={data.message} onSave={data.saveStandard} onClose={() => setSetup(false)} />}
 
@@ -142,6 +145,14 @@ function ManualManHours() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => { setConfirming(false); data.reviewAll(pending); }}
       />
+      <ConfirmModal
+        isOpen={!!removing}
+        title="Hapus Man Hours"
+        message={removing ? `Man Hours ${toDisplayDate(removing.DateDoc)} ${removing.orgName} akan dinonaktifkan.` : ''}
+        confirmLabel="Hapus"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => { const { id } = removing; setRemoving(null); data.removeRow(id); }}
+      />
     </div>
   );
 }
@@ -153,18 +164,14 @@ export default function ManHoursPage() {
   return (
     <div style={{ height: '100%', overflowY: 'auto' }}>
       <nav className="mh-tabs" role="tablist">
-        <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#e3b505" strokeWidth="2.5" strokeLinejoin="round">
-          <path d="M8 24c0-22 32-22 32 0M5 24h38v5H5zM19 9v11M29 9v11M7 35h34c0 12-14 10-17 4-3 6-17 8-17-4z" />
-        </svg>
         {TABS.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>
         ))}
       </nav>
       {/* Tab manual tetap terpasang agar isian yang belum disimpan tidak hilang */}
-      <div hidden={tab !== 'manual'}><ManualManHours /></div>
-      {tab !== 'manual' && (
-        tab === 'equipment' ? <EquipmentTemplateTab /> : <PersonnelTemplateTab />
-      )}
+      <div hidden={tab !== 'manual'} className="permit-page bg-slate-50 text-neutral-900" style={{ height: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}><ManualManHours /></div>
+      {tab === 'equipment' && <EquipmentTemplateTab />}
+      {tab === 'personnel' && <PersonnelTemplateTab />}
     </div>
   );
 }

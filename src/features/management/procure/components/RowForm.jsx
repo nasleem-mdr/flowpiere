@@ -19,6 +19,8 @@ export default function RowForm({ tab, row, parentId, doc, options, act, busy, o
 
   const [picking, setPicking] = useState(false);
   const set = (name, v) => setValues((s) => ({ ...s, [name]: v }));
+  // Nilai yang tidak diisi user pada record baru
+  const fixed = () => ({ [tab.parent]: parentId, AD_Org_ID: fkId(doc.AD_Org_ID), ...(tab.type && { NSP_ResourceType: tab.type }) });
 
   // Baris lama: isi form saja. Baris baru: satu record per product, Kebutuhan = nama product.
   // Mengembalikan null kalau berhasil, atau pesan dan daftar product yang sudah tersimpan.
@@ -32,9 +34,9 @@ export default function RowForm({ tab, row, parentId, doc, options, act, busy, o
     let message = '';
     const ok = await act(async () => {
       for (const p of items) {
-        const data = body(tab.fields, { ...values, M_Product_ID: p.id, C_UOM_ID: p.uomId, Description: p.name, Qty: p.qty, QtyStock: '' });
+        const data = body(tab.fields, { ...values, M_Product_ID: p.id, C_UOM_ID: p.uomId, Description: p.name, Qty: p.qty, QtyStock: '', QtyBuy: '' });
         try {
-          await save(tab.table, null, { ...data, [tab.parent]: parentId, AD_Org_ID: fkId(doc.AD_Org_ID) });
+          await save(tab.table, null, { ...data, ...fixed() });
         } catch (e) {
           message = `${saved.length} dari ${items.length} baris tersimpan. Gagal di "${p.name}": ${e.message}`;
           throw new Error(message);
@@ -51,7 +53,7 @@ export default function RowForm({ tab, row, parentId, doc, options, act, busy, o
   const submit = async () => {
     const ok = await act(async () => {
       const data = body(tab.fields.filter(([f]) => can(f)), values);
-      if (!row) Object.assign(data, { [tab.parent]: parentId, AD_Org_ID: fkId(doc.AD_Org_ID) });
+      if (!row) Object.assign(data, fixed());
       await save(tab.table, row?.id, data);
       return `${tab.label} disimpan`;
     });

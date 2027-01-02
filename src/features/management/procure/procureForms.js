@@ -38,6 +38,11 @@ export async function runProcess(value, table, id, params) {
   return result?.summary || 'Selesai';
 }
 
+// Dua tab memakai tabel yang sama, dibedakan NSP_ResourceType
+const lineFields = (name, stock) => [['NSP_WorkPlanScope_ID', 'Ruang Lingkup', 'ref', false, 'scopes'], ['Description', name, 'text', true],
+  ['M_Product_ID', 'Product', 'ref', false, 'products'], ['C_UOM_ID', 'UOM', 'ref', true, 'uoms'], ['Qty', 'Qty', 'number', true],
+  ['QtyStock', stock, 'number'], ['QtyBuy', 'Qty Beli', 'number'], ['IsNeedSurvey', 'Perlu Survey', 'check']];
+
 export const DOCS = {
   plan: {
     title: 'Rencana Kerja', table: 'nsp_workplan', path: '/procure/work-plan',
@@ -51,10 +56,8 @@ export const DOCS = {
           ['LocationName', 'Lokasi', 'text'], ['NSP_Finding', 'Identifikasi Awal', 'textarea', true], ['NSP_Target', 'Hasil Diharapkan', 'textarea'],
           ['NSP_ResultStatus', 'Status Hasil', 'select', false, 'nspResult'], ['NSP_Realization', 'Realisasi / Penyebab', 'textarea'],
           ['NSP_FollowUp', 'Tindak Lanjut', 'textarea']] },
-      { label: 'Resource', table: 'nsp_workplanline', picker: 'M_Product_ID',
-        fields: [['NSP_WorkPlanScope_ID', 'Ruang Lingkup', 'ref', false, 'scopes'], ['Description', 'Kebutuhan', 'text', true],
-          ['M_Product_ID', 'Product', 'ref', false, 'products'], ['C_UOM_ID', 'UOM', 'ref', true, 'uoms'], ['Qty', 'Qty', 'number', true],
-          ['QtyStock', 'Qty Stok', 'number'], ['IsNeedSurvey', 'Perlu Survey', 'check']] },
+      { label: 'Material & Sparepart', table: 'nsp_workplanline', type: 'MT', picker: 'M_Product_ID', fields: lineFields('Kebutuhan', 'Qty Stok') },
+      { label: 'Tools', table: 'nsp_workplanline', type: 'EQ', picker: 'M_Product_ID', fields: lineFields('Nama Alat', 'Qty Tersedia') },
     ],
   },
   survey: {
@@ -64,7 +67,7 @@ export const DOCS = {
       ['IsNeedVehicle', 'Butuh Kendaraan', 'check'], ['Description', 'Catatan', 'textarea']],
     tabs: [
       { label: 'Item', table: 'nsp_surveyline', noAdd: true, confirm: true,
-        info: ['RequestedText', 'LineStatus', 'IsNeedSurvey'],
+        info: ['RequestedText', 'NSP_ResourceType', 'LineStatus', 'IsNeedSurvey'],
         fields: [['M_Product_ID', 'Product', 'ref', false, 'products'], ['C_Charge_ID', 'Charge', 'ref', false, 'charges'],
           ['Qty', 'Qty', 'number', true], ['C_UOM_ID', 'UOM', 'ref', true, 'uoms'], ['IsNeedConfirm', 'Perlu Konfirmasi', 'check']],
         child: { label: 'Penawaran', table: 'nsp_surveyquote', parent: 'NSP_SurveyLine_ID',

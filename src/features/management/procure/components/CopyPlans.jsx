@@ -108,11 +108,11 @@ function CopyPlansModal({ surveyId, act, busy, onClose }) {
 export default function CopyPlans({ surveyId, act, busy }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="proc-copy border border-slate-300 bg-white">
-      <button type="button" className={`${btn} copy-plans-open`} style={dark} disabled={busy} onClick={() => setOpen(true)}>
-        <TbFileImport size={18} aria-hidden="true" />Ambil dari Rencana Kerja
+    <>
+      <button type="button" className={`${btn} copy-plans-open`} disabled={busy} onClick={() => setOpen(true)}>
+        <TbFileImport size={16} aria-hidden="true" />Ambil dari Rencana Kerja
       </button>
       {open && <CopyPlansModal surveyId={surveyId} act={act} busy={busy} onClose={() => setOpen(false)} />}
-    </div>
+    </>
   );
 }

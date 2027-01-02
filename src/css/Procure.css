@@ -30,11 +30,6 @@
 .permit-page.proc-page .proc-grid > .permit-form { overflow: visible; }
 .proc-page .proc-child { margin: 8px 16px 16px; display: flex; flex-direction: column; min-height: 220px; }
 
-.proc-page .proc-copy { flex: none; padding: 8px 12px; border-radius: 4px; }
-.proc-page .proc-copy summary { cursor: pointer; }
-.proc-page .proc-copy[open] > :not(summary) { display: flex; margin-top: 8px; }
-.proc-page .proc-copy[open] > button { display: inline-block; }
-
 @media (max-width: 900px) {
   .permit-page.proc-page .permit-form label.is-wide { grid-template-columns: 34% minmax(0, 1fr); }
 }

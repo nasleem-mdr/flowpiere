@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
 import useTemplateCrud from '../hooks/useTemplateCrud';
 import ConfirmModal from './ConfirmModal';
-import { fieldCls, fieldStyle } from './PermitHeaderForm';
+import IconButton from './IconButton';
+import DetailView from './DetailView';
 
-const buttonStyle = { padding: '8px 16px', borderRadius: 4, border: '1px solid #22d3ee' };
-const sidePadding = 'clamp(16px, 4vw, 56px)';
-
-// Detail diisi langsung pada baris daftar, tanpa form terpisah (unit alat & sertifikat personil)
-export default function TemplateLines({ table, parent, fields, order, defaults, title, noun, nameOf, validate, minWidth = 1100 }) {
+// Detail unit alat & sertifikat personil
+export default function TemplateLines({ table, parent, fields, order, defaults, title, noun, nameOf, validate }) {
   const data = useTemplateCrud({ table, fields, order, parent });
   const [drafts, setDrafts] = useState({});
   const [news, setNews] = useState([]);
   const [removing, setRemoving] = useState(null);
 
-  const add = () => setNews((n) => [...n, { key: `new-${Date.now()}`, ...defaults }]);
+  const add = () => {
+    const key = `new-${Date.now()}`;
+    setNews((n) => [...n, { key, ...defaults }]);
+    return key;
+  };
   const lines = [...data.rows.map((r) => ({ ...r, key: r.id })), ...news];
   const change = (line, f, v) => setDrafts((d) => ({ ...d, [line.key]: { ...line, ...d[line.key], [f]: v } }));
   const forget = (key) => {
@@ -29,39 +31,19 @@ export default function TemplateLines({ table, parent, fields, order, defaults, 
     return null;
   };
 
+  const columns = fields.map(([name, label, type, required]) => ({ name, label, type, required: required && type !== 'check' }));
+
   return (
-    <section>
-      <div className="flex items-center justify-between gap-3 border-y-2 border-cyan-300" style={{ padding: `10px ${sidePadding}` }}>
-        <span className="text-sm font-bold uppercase" style={{ padding: '8px 2px', borderBottom: '4px solid #22d3ee' }}>{title}</span>
-        <button type="button" className="text-sm uppercase" style={{ ...buttonStyle, background: '#0ff', minWidth: 128 }} disabled={data.busy} onClick={add}>Tambah</button>
-      </div>
-      {data.message && <p role="alert" className={`text-sm ${data.message.error ? 'text-rose-700' : 'text-emerald-700'}`} style={{ padding: `8px ${sidePadding} 0` }}>{data.message.text}</p>}
-      <div className="overflow-x-auto" style={{ padding: `12px ${sidePadding} 24px` }}>
-        <table className="w-full text-sm" style={{ minWidth }}>
-          <thead><tr>{fields.map(([f, label]) => <th key={f} className="p-1 text-left">{label}</th>)}<th className="p-1 text-left">Aksi</th></tr></thead>
-          <tbody>
-            {lines.map((original) => {
-              const line = drafts[original.key] || original;
-              return (
-                <tr key={original.key}>
-                  {fields.map(([f, label, type]) => (
-                    <td key={f} className="p-1">
-                      {type === 'check'
-                        ? <input type="checkbox" aria-label={label} className="size-5 accent-cyan-500" checked={!!line[f]} disabled={data.busy} onChange={(e) => change(original, f, e.target.checked)} />
-                        : <input type={type} aria-label={label} className={fieldCls} style={fieldStyle} value={line[f] ?? ''} disabled={data.busy} onChange={(e) => change(original, f, e.target.value)} />}
-                    </td>
-                  ))}
-                  <td className="whitespace-nowrap p-1">
-                    <button type="button" className="mr-2 text-xs uppercase disabled:opacity-40" style={{ ...buttonStyle, background: '#0ff' }} disabled={data.busy || (!!original.id && !drafts[original.key])} onClick={() => save(line)}>Simpan</button>
-                    <button type="button" className="text-xs uppercase" style={{ ...buttonStyle, background: '#171717', borderColor: '#171717', color: '#fff' }} disabled={data.busy} onClick={() => (original.id ? setRemoving(original) : forget(original.key))}>Hapus</button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!lines.length && <p className="p-6 text-center text-neutral-500">Belum ada {noun}. Klik Tambah.</p>}
-      </div>
+    <>
+      <DetailView title={title} fields={columns} rows={lines.map((l) => drafts[l.key] || l)} busy={data.busy} message={data.message}
+        onAdd={add} addLabel={`Tambah ${noun}`} onChange={change} isDirty={(l) => !!drafts[l.key]}
+        empty={`Belum ada ${noun}. Klik tombol +.`}
+        actions={(line) => (
+          <>
+            <IconButton icon="save" label="Simpan" variant="add" size={32} disabled={data.busy || (!!line.id && !drafts[line.key])} onClick={() => save(line)} />
+            <IconButton icon="trash" label="Hapus" variant="remove" size={32} disabled={data.busy} onClick={() => (line.id ? setRemoving(line) : forget(line.key))} />
+          </>
+        )} />
       <ConfirmModal
         isOpen={!!removing}
         title={`Hapus ${noun}`}
@@ -74,6 +56,6 @@ export default function TemplateLines({ table, parent, fields, order, defaults, 
           if (await data.deactivate(id)) forget(id);
         }}
       />
-    </section>
+    </>
   );
 }

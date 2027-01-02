@@ -106,6 +106,12 @@ export default function useManHours(month) {
     ...body(form), AD_Org_ID: Number(form.orgId), DateDoc: toApi(form.DateDoc, 'date'),
   }), 'Man Hours ditambahkan.');
 
+  // Dinonaktifkan, bukan dihapus; daftar hanya memuat yang aktif
+  const removeRow = (id) => run(async () => {
+    await save('hse_manhours', id, { IsActive: false });
+    forget(id);
+  }, 'Man Hours dihapus.');
+
   const saveStandard = (form) => {
     const existing = standards.find((s) => s.orgId === form.orgId);
     const values = { Headcount: Number(form.Headcount), HoursPerPerson: Number(form.HoursPerPerson) };
@@ -123,5 +129,5 @@ export default function useManHours(month) {
     return result?.summary;
   }, 'Man Hours dibuat.');
 
-  return { rows, standards, orgs, drafts, busy, message, merged, edit, saveRow, reviewAll, addRow, saveStandard, generate };
+  return { rows, standards, orgs, drafts, busy, message, merged, edit, saveRow, reviewAll, addRow, removeRow, saveStandard, generate };
 }

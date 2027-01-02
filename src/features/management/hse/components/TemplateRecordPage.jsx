@@ -2,12 +2,9 @@ import React, { useState } from 'react';
 import useTemplateCrud from '../hooks/useTemplateCrud';
 import ConfirmModal from './ConfirmModal';
 import IconButton from './IconButton';
+import PageHead, { sidePadding } from './PageHead';
 import { fieldCls, fieldStyle } from './PermitHeaderForm';
 import '@/css/PermitContainer.css';
-
-const actionCls = 'min-w-28 text-sm uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
-const actionStyle = { padding: '10px 20px', background: '#171717', color: '#ffffff', borderRadius: 8 };
-const sidePadding = 'clamp(16px, 4vw, 56px)';
 
 // Satu record per halaman seperti RiskSetupPage. children(record) = detail di bawah header
 export default function TemplateRecordPage({ title, text, defaults, children, ...config }) {
@@ -52,29 +49,19 @@ export default function TemplateRecordPage({ title, text, defaults, children, ..
   return (
     <div className="permit-page bg-slate-50 text-neutral-900" style={{ height: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
-        <div className="flex flex-wrap items-center justify-end gap-3 border-b-2 border-cyan-300" style={{ padding: `16px ${sidePadding}` }}>
-          {/* margin lewat style: mr-auto tertimpa reset global * { margin: 0 } */}
-          <div style={{ marginRight: 'auto' }}>
-            <h1 className="text-xl font-bold uppercase" style={{ margin: 0 }}>{title}</h1>
-            <p className="text-sm" style={{ margin: 0 }}>{text}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <IconButton icon="first" label="Record pertama" size={32} disabled={!rows.length || index === 0} onClick={() => go(0)} />
-            <IconButton icon="prev" label="Record sebelumnya" size={32} disabled={index <= 0} onClick={() => go(index - 1)} />
-            <span className="text-sm tabular-nums">{isNew ? 'Baru' : `${index + 1}/${rows.length}`}</span>
-            <IconButton icon="next" label="Record berikutnya" size={32} disabled={isNew || index === last} onClick={() => go(index + 1)} />
-            <IconButton icon="last" label="Record terakhir" size={32} disabled={!rows.length || index === last} onClick={() => go(last)} />
-            <IconButton icon="plus" label="Record baru" variant="add" size={32} disabled={busy || isNew} onClick={() => setCurrentId('new')} />
-          </div>
-          {rows.length > 0 && (
-            <select aria-label={`Buka ${title}`} className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={record?.id ?? ''} onChange={(e) => setCurrentId(e.target.value ? Number(e.target.value) : 'new')}>
-              <option value="">Record baru</option>
-              {rows.map((r) => <option key={r.id} value={r.id}>{r.Name}</option>)}
-            </select>
-          )}
-          <button type="submit" form={config.table} className={actionCls} style={actionStyle} disabled={busy}>Simpan</button>
-          <button type="button" className={actionCls} style={actionStyle} disabled={busy || !record} onClick={() => setConfirming(true)}>Hapus</button>
-        </div>
+        <PageHead title={title} text={text}>
+          <IconButton icon="first" label="Record pertama" size={32} disabled={!rows.length || index === 0} onClick={() => go(0)} />
+          <IconButton icon="prev" label="Record sebelumnya" size={32} disabled={index <= 0} onClick={() => go(index - 1)} />
+          <select aria-label={`Buka ${title}`} className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={record?.id ?? ''} onChange={(e) => setCurrentId(e.target.value ? Number(e.target.value) : 'new')}>
+            <option value="">Record baru</option>
+            {rows.map((r) => <option key={r.id} value={r.id}>{r.Name}</option>)}
+          </select>
+          <IconButton icon="next" label="Record berikutnya" size={32} disabled={isNew || index === last} onClick={() => go(index + 1)} />
+          <IconButton icon="last" label="Record terakhir" size={32} disabled={!rows.length || index === last} onClick={() => go(last)} />
+          <IconButton icon="plus" label="Record baru" variant="add" size={32} disabled={busy || isNew} onClick={() => setCurrentId('new')} />
+          <IconButton icon="save" label="Simpan" variant="add" type="submit" form={config.table} disabled={busy} />
+          <IconButton icon="trash" label="Hapus" variant="remove" disabled={busy || !record} onClick={() => setConfirming(true)} />
+        </PageHead>
 
         {data.message && <div role="alert" className={`rounded-lg text-sm ${data.message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`} style={{ margin: '16px 24px 0', padding: 12 }}>{data.message.text}</div>}
 

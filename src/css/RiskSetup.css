@@ -11,7 +11,5 @@
   .rs-shell .mh-tabs { flex-wrap: nowrap; padding: 8px 4px 0; }
   .rs-shell .mh-tabs button { flex: 1 1 0; width: auto; min-width: 0; margin: 0; padding: 10px 4px; white-space: nowrap; }
   .rs-shell .rs-page { padding: 4px !important; }
-  .rs-shell .rs-head { padding: 12px !important; }
-  .rs-shell .rs-head .rs-action { flex: 1; min-height: 36px; }
   .rs-shell .rs-form { padding: 16px 12px !important; }
 }

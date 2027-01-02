@@ -9,6 +9,7 @@ import Field from './Field';
 import DetailTab from './DetailTab';
 import IconAction from './IconAction';
 import CopyPlans from './CopyPlans';
+import CopyTools from './CopyTools';
 import RecordNav from '@/features/management/shared/components/RecordNav';
 import useFillHeight from '@/shared/hooks/useFillHeight';
 import { btn, dark, body } from './common';
@@ -68,6 +69,15 @@ function Sheet({ kind }) {
     act(async () => { await save(table, id, { 'doc-action': code }); return `${label} diproses`; });
   };
   const tab = tabs[tabIndex];
+  // Tombol di baris tab mengikuti tab yang sedang dibuka
+  let tabActions = null;
+  if (doc && tab.table === 'nsp_surveyroute') {
+    tabActions = <button type="button" className={btn} disabled={busy} onClick={() => act(() => runProcess('nsp_createroute', table, doc.id))}>Buat Jalur</button>;
+  } else if (doc && open && tab.table === 'nsp_surveyline') {
+    tabActions = <CopyPlans surveyId={doc.id} act={act} busy={busy} />;
+  } else if (doc && open && tab.type === 'EQ') {
+    tabActions = <CopyTools planId={doc.id} scopes={options.scopes} act={act} busy={busy} />;
+  }
   const [pageRef, pageHeight] = useFillHeight();
 
   return (
@@ -87,17 +97,16 @@ function Sheet({ kind }) {
           <IconAction action="save" label="Simpan dokumen" disabled={busy || !open} onClick={saveHeader} />
           {doc && open && action('CO', 'Complete')}
           {status === 'CO' && action('RE', 'Reactivate')}
-          {kind === 'survey' && doc && <button type="button" className={btn} disabled={busy} onClick={() => act(() => runProcess('nsp_createroute', table, doc.id))}>Buat Jalur</button>}
+          {kind === 'plan' && status === 'CO' && action('CL', 'Close')}
           {kind === 'survey' && status === 'CO' && <button type="button" className={btn} style={dark} disabled={busy} onClick={() => act(() => runProcess('nsp_generaterequisition', table, doc.id))}>Generate FPB</button>}
         </div>
         {message && <p role="alert" className={`permit-alert rounded ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message.text}</p>}
         <section className="permit-form border border-slate-300 bg-white">
           {fields.map((f) => <Field key={f[0]} field={f} values={header} options={options} value={header[f[0]]} disabled={!open || (id && f[0] === 'C_DocType_ID')} onChange={(v) => setHeader((s) => ({ ...s, [f[0]]: v }))} />)}
         </section>
-        {doc && kind === 'survey' && open && <CopyPlans surveyId={doc.id} act={act} busy={busy} />}
         {doc && (
           <section className="permit-detail border border-slate-300 bg-white">
-            <DetailTab key={tab.table} tab={{ ...tab, parent: `${kind === 'plan' ? 'NSP_WorkPlan' : 'NSP_Survey'}_ID` }}
+            <DetailTab key={tab.label} actions={tabActions} tab={{ ...tab, parent: `${kind === 'plan' ? 'NSP_WorkPlan' : 'NSP_Survey'}_ID` }}
               tabs={tabs} tabIndex={tabIndex} onTab={setTabIndex} parentId={doc.id} doc={doc} options={options} act={act} busy={busy} version={version} />
           </section>
         )}

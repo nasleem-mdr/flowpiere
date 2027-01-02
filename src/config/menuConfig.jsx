@@ -1,4 +1,4 @@
-import { TbClockHour4, TbChartBar, TbClipboardList, TbEye, TbAlertTriangle, TbGridDots, TbCalendarEvent, TbArrowsExchange, TbDatabase, TbUsersGroup } from 'react-icons/tb';
+import { TbClockHour4, TbChartBar, TbClipboardList, TbAlertTriangle, TbGridDots, TbCalendarEvent, TbArrowsExchange, TbDatabase, TbUsersGroup } from 'react-icons/tb';
 
 import { 
     HomeIcon, 
@@ -22,6 +22,7 @@ import { ShoppingBagIcon } from '@/shared/components/icon/ShoppingBagIcon';
 import { 
     MdOutlinePayments, 
     MdOutlineStore, 
+    MdHealthAndSafety,
 } from "react-icons/md";
 
 import { SiGoogleanalytics } from "react-icons/si";
@@ -38,6 +39,9 @@ import {
 } from "react-icons/lia";
 
 import { BiPurchaseTagAlt } from "react-icons/bi";
+import { FaGear, FaBinoculars } from "react-icons/fa6";
+import { LuGauge, LuBookOpen, LuSiren } from "react-icons/lu";
+import { FiLock } from "react-icons/fi";
 
 import { TbCreditCardHand } from "react-icons/tb";
 import { SafeBoxIcon } from '../shared/components/icon';
@@ -46,9 +50,10 @@ import { SafeBoxIcon } from '../shared/components/icon';
 // Urutan submenu mengikuti urutan item pertama di tiap group.
 // Icon untuk header submenu; nama harus sama dengan nilai `group` pada item
 export const groupIcons = {
-    'Planning': <TbCalendarEvent size={20}/>,
-    'Setup': <TbDatabase size={20}/>,
-    'Transaksi': <TbArrowsExchange size={20}/>,
+    'Perencanaan': <TbCalendarEvent size={20}/>,
+    'Setup': <FaGear size={20}/>,
+    'Work Control': <LuGauge size={20}/>,
+    'Kegiatan': <TbArrowsExchange size={20}/>,
     'Data Master': <TbDatabase size={20}/>,
     'User & Akses': <TbUsersGroup size={20}/>,
 };
@@ -61,16 +66,16 @@ export const menuSections = [
         items: [
             { key: 'dashboard',     windowKey: 'dashboard',    path: '/dashboard',      label: 'Dashboard',     icon: <HomeIcon /> },
 
-            { group: 'Planning', key: 'requisition',     windowKey: 'requisition',     path: '/requisition',        label: 'Requisition',        icon: <RequisitionIcon /> },
-            { group: 'Planning', key: 'procureWorkPlan', windowKey: 'procureWorkPlan', path: '/procure/work-plan',  label: 'Rencana Kerja',      icon: <TbClipboardList size={24}/> },
-            { group: 'Planning', key: 'procureSurvey',   windowKey: 'procureSurvey',   path: '/procure/survey',     label: 'Survey Procurement', icon: <TbClipboardList size={24}/> },
-            
-            { group: 'Transaksi', key: 'purchasing',     windowKey: 'purchasing',     path: '/purchasing',      label: 'Purchasing',       icon: <ShoppingCartIcon /> },
-            { group: 'Transaksi', key: 'purchasingCash', windowKey: 'purchasingCash', path: '/purchasing-cash', label: 'Cash Purchasing',  icon: <MdOutlinePayments size={24} /> },
-            { group: 'Transaksi', key: 'goodsReceipt',   windowKey: 'goodsReceipt',   path: '/goods-receipt',   label: 'Goods Receipt',    icon: <DeliveryIcon /> },
-            { group: 'Transaksi', key: 'internalUse',    windowKey: 'internalUse',    path: '/internal-use',    label: 'Internal Use',     icon: <UserTake /> },
-            { group: 'Transaksi', key: 'vendorInvoice',  windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice', icon: <VendorIcon /> },
-            { group: 'Transaksi', key: 'paymentVendor',  windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',   icon: <MdOutlinePayments size={24} /> },
+            { group: 'Perencanaan', key: 'procureWorkPlan', windowKey: 'procureWorkPlan', path: '/procure/work-plan',  label: 'Rencana Kerja',      icon: <TbClipboardList size={24}/> },
+            { group: 'Perencanaan', key: 'procureSurvey',   windowKey: 'procureSurvey',   path: '/procure/survey',     label: 'Survey Procurement', icon: <TbClipboardList size={24}/> },
+
+            { group: 'Kegiatan', key: 'requisition',     windowKey: 'requisition',     path: '/requisition',        label: 'Requisition',        icon: <RequisitionIcon /> },
+            { group: 'Kegiatan', key: 'purchasing',     windowKey: 'purchasing',     path: '/purchasing',      label: 'Purchasing',       icon: <ShoppingCartIcon /> },
+            { group: 'Kegiatan', key: 'purchasingCash', windowKey: 'purchasingCash', path: '/purchasing-cash', label: 'Cash Purchasing',  icon: <MdOutlinePayments size={24} /> },
+            { group: 'Kegiatan', key: 'goodsReceipt',   windowKey: 'goodsReceipt',   path: '/goods-receipt',   label: 'Goods Receipt',    icon: <DeliveryIcon /> },
+            { group: 'Kegiatan', key: 'internalUse',    windowKey: 'internalUse',    path: '/internal-use',    label: 'Internal Use',     icon: <UserTake /> },
+            { group: 'Kegiatan', key: 'vendorInvoice',  windowKey: 'vendorInvoice',  path: '/vendor-invoice',  label: 'Purchase Invoice', icon: <VendorIcon /> },
+            { group: 'Kegiatan', key: 'paymentVendor',  windowKey: 'paymentVendor',  path: '/payment-vendor',  label: 'Payment Vendor',   icon: <MdOutlinePayments size={24} /> },
         ]
     },
     {
@@ -81,14 +86,14 @@ export const menuSections = [
             { key: 'hseDashboard', windowKey: 'hseDashboard', path: '/hse/dashboard', label: 'Dashboard HSE', icon: <TbChartBar size={24}/> },
 
             { group: 'Setup', key: 'hseRiskSetup', windowKey: 'hseRiskSetup', path: '/hse/risk-setup', label: 'Risk and Role Setup', icon: <TbGridDots size={24}/> },
+            { group: 'Setup', key: 'hseManHours', windowKey: 'hseManHours', path: '/hse/man-hours', label: 'Man Hours', icon: <TbClockHour4 size={24}/> },
             { group: 'Setup', key: 'hseHira', windowKey: 'hseHira', path: '/hse/hira', label: 'HIRA', icon: <TbAlertTriangle size={24}/> },
-            { group: 'Setup', key: 'hseJsa', windowKey: 'hseJsa', path: '/hse/jsa', label: 'JSA', icon: <TbClipboardList size={24}/> },
-            { group: 'Setup', key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <TbClipboardList size={24}/> },
 
-            { group: 'Transaksi', key: 'hseManHours', windowKey: 'hseManHours', path: '/hse/man-hours', label: 'Man Hours', icon: <TbClockHour4 size={24}/> },
-            { group: 'Transaksi', key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <TbEye size={24}/> },
-            { group: 'Transaksi', key: 'hseIncident', windowKey: 'hseIncident', path: '/hse/incident', label: 'Incident', icon: <TbAlertTriangle size={24}/> },
-            { group: 'Transaksi', key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <TbCreditCardHand size={24}/> },
+            { group: 'Work Control', key: 'hseWorkReference', windowKey: 'hseWorkReference', path: '/hse/work-reference', label: 'Work Reference', icon: <LuBookOpen size={24}/> },
+            { group: 'Work Control', key: 'hseJsa', windowKey: 'hseJsa', path: '/hse/jsa', label: 'JSA', icon: <MdHealthAndSafety size={24}/> },
+            { group: 'Work Control', key: 'permitToWork', windowKey: 'permitToWork', path: '/permit', label: 'Permit to Work', icon: <FiLock size={24}/> },
+            { group: 'Work Control', key: 'hseSeo', windowKey: 'hseSeo', path: '/hse/seo', label: 'SEO', icon: <FaBinoculars size={24}/> },
+            { group: 'Work Control', key: 'hseIncident', windowKey: 'hseIncident', path: '/hse/incident', label: 'Incident', icon: <LuSiren size={24}/> },
         ]
     },
     {
