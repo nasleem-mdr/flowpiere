@@ -5,6 +5,7 @@ import useConfirmAction from '../hooks/useConfirmAction';
 import SheetHeader from '@/features/management/shared/components/SheetHeader';
 import ConfirmModal from './ConfirmModal';
 import '@/css/SeoForm.css';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 // Kerangka lembar formulir: header bergambar, baris aksi, isian, dan modal konfirmasi
 export default function HseSheet({ header, form, children }) {
@@ -16,10 +17,12 @@ export default function HseSheet({ header, form, children }) {
         <SheetHeader {...header} />
         <div className="seo-bar">
           <div className="seo-doc">
+            <RecordNav ids={(options.docs || []).map(([v]) => v)} current={id} onOpen={openDoc}>
             <select aria-label="Nomor dokumen" className={inputCls} value={id || ''} onChange={(e) => openDoc(e.target.value)}>
               <option value="">Dokumen baru</option>
               {(options.docs || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
+          </RecordNav>
             <span className="text-sm">/ {doc ? doc.HSEStatus?.identifier || fkId(doc.HSEStatus) : 'Draft'}</span>
           </div>
           {approved && <button disabled={busy} onClick={confirm.askClose}>Tutup</button>}

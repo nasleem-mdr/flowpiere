@@ -1,0 +1,11 @@
+/* Navigator dokumen |< < [pilih] > >| (dipakai NSP dan HSE). Kelas diulang agar menang atas CSS tombol halaman. */
+.record-nav.record-nav { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px; }
+.record-nav.record-nav.record-nav button { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-width: 0; height: 28px; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; color: #0f172a; box-shadow: none; cursor: pointer; }
+.record-nav.record-nav.record-nav button:hover:not(:disabled) { background: #e2e8f0; }
+.record-nav.record-nav.record-nav button:disabled { opacity: 0.35; cursor: default; }
+.record-nav.record-nav select, .record-nav.record-nav input { min-width: 0; }
+
+@media (max-width: 640px) {
+  .record-nav.record-nav { width: 100%; }
+  .record-nav.record-nav select, .record-nav.record-nav input { flex: 1; width: 100%; }
+}

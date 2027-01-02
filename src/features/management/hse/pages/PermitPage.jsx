@@ -11,6 +11,7 @@ import StatusActionModal from '../components/StatusActionModal';
 import usePermitStatusActions from '../hooks/usePermitStatusActions';
 import WeatherBanner from '../components/WeatherBanner';
 import '@/css/PermitContainer.css';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 const actionCls = 'min-w-32 text-sm uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
 // Warna dan radius ditulis sebagai style agar tidak ditimpa CSS global pada <button>
@@ -37,10 +38,12 @@ export default function PermitPage() {
         <SheetHeader title="Dokumen Pengajuan Permit Kerja" text="Setiap pekerjaan yang mengandung potensi bahaya harus mengajukan permit atau ijin kerja." />
         <div className="flex flex-wrap items-center justify-end gap-3 border-y-2 border-cyan-300" style={{ padding: '16px clamp(16px, 4vw, 56px)' }}>
           <p className="mr-auto uppercase">{doc ? `${doc.DocumentNo} / ${STATUS[status] || status}` : 'Dokumen baru'}</p>
-          <select aria-label="Buka permit" className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={id || ''} onChange={(e) => openDoc(e.target.value)}>
+          <RecordNav ids={options.permits.map(([v]) => v)} current={id} onOpen={openDoc}>
+            <select aria-label="Buka permit" className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={id || ''} onChange={(e) => openDoc(e.target.value)}>
             <option value="">Permit baru</option>
             {options.permits.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+          </RecordNav>
           {actions.isApproved ? (
             <>
               <button type="button" className={actionCls} style={actionStyle} disabled={busy || !actions.canChange} onClick={actions.askChange}>Ubah</button>

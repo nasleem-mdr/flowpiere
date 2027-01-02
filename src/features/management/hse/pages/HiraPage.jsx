@@ -8,6 +8,7 @@ import SheetHeader from '@/features/management/shared/components/SheetHeader';
 import ConfirmModal from '../components/ConfirmModal';
 import { inputCls } from '@/features/management/shared/utils/formUtils';
 import '@/css/PermitContainer.css';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 const actionCls = 'min-w-32 text-sm uppercase hover:brightness-125 disabled:cursor-not-allowed disabled:opacity-40';
 
@@ -68,10 +69,12 @@ export default function HiraPage({ kind = 'hira', heading = 'Dokumen HIRA', text
             <p className="mr-auto text-base uppercase">
               {doc ? `${doc.DocumentNo} / ${doc.HSEStatus?.identifier || fkId(doc.HSEStatus)}` : 'Dokumen baru'}
             </p>
+            <RecordNav ids={(options.docs || []).map(([v]) => v)} current={id} onOpen={openDoc}>
             <select aria-label={`Buka ${title}`} className={`${inputCls} w-full sm:w-56`} style={{ padding: '8px 12px' }} value={id || ''} onChange={(e) => openDoc(e.target.value)}>
               <option value="">Dokumen baru</option>
               {(options.docs || []).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
+          </RecordNav>
             <div className="w-full sm:w-auto" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
               {approved ? (
                 <>

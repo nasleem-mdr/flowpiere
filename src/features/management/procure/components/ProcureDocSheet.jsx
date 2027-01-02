@@ -23,7 +23,7 @@ function Sheet({ kind }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [doc, setDoc] = useState(null);
-  const [header, setHeader] = useState(() => ({ DateDoc: today(), DateSurvey: today(), DateFrom: today(), DateTo: today(), PriorityRule: '5', AD_User_ID: getLoginInfo().userId }));
+  const [header, setHeader] = useState(() => ({ DateDoc: today(), DateSurvey: today(), DateFrom: today(), DateTo: today(), PriorityRule: '5', AD_User_ID: getLoginInfo().userId, M_Warehouse_ID: getLoginInfo().warehouseId || '' }));
   const [options, setOptions] = useState({});
   const [docs, setDocs] = useState([]);
   const [tabIndex, setTabIndex] = useState(0);

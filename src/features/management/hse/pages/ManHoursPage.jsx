@@ -14,6 +14,7 @@ import useManHours, { totalHours } from '../hooks/useManHours';
 import EquipmentTemplateTab from '../components/EquipmentTemplateTab';
 import PersonnelTemplateTab from '../components/PersonnelTemplateTab';
 import { num, today, toDisplayDate } from '../utils/manHoursFormat';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 const newRow = (orgId) => ({ key: `new-${Date.now()}`, DateDoc: today(), orgId, Headcount: '', HoursPerPerson: '8', OvertimeHours: '', AbsentHours: '', ManHours: '', Description: '' });
 const shiftMonth = (month, step) => {
@@ -79,11 +80,9 @@ function ManualManHours() {
   return (
     <div className="border-2 border-cyan-300 bg-white">
       <PageHead title="Man Hours" text="Pilih bulan, lalu isi Man Hours manual pada daftar di bawah.">
-        <IconButton icon="first" label="Januari" size={32} disabled={month === january} onClick={() => setMonth(january)} />
-        <IconButton icon="prev" label="Bulan sebelumnya" size={32} onClick={() => setMonth(shiftMonth(month, -1))} />
-        <input type="month" aria-label="Bulan" className={`${fieldCls} sm:!w-48`} style={fieldStyle} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-        <IconButton icon="next" label="Bulan berikutnya" size={32} disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))} />
-        <IconButton icon="last" label="Bulan ini" size={32} disabled={month === thisMonth} onClick={() => setMonth(thisMonth)} />
+        <RecordNav ids={[]} current={month} onOpen={setMonth} targets={[january, shiftMonth(month, -1), month >= thisMonth ? undefined : shiftMonth(month, 1), thisMonth]}>
+            <input type="month" aria-label="Bulan" className={`${fieldCls} sm:!w-48`} style={fieldStyle} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+          </RecordNav>
         <IconButton icon="generate" label="Generate Daily Man Hours" variant="add" onClick={() => setGenerating(true)} />
         <IconButton icon="settings" label="Setup Standar" variant="add" onClick={() => setSetup(true)} />
       </PageHead>

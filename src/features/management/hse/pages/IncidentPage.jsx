@@ -7,6 +7,7 @@ import IncidentDetail from '../components/IncidentDetail';
 import { withCurrent } from '../utils/hseUtils';
 import { HEADER, FLAGS, STATUS, NEXT, LOADABLE } from '../utils/incidentFields';
 import '@/css/IncidentForm.css';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 const LABELS = { WorkLocation: 'Lokasi kerja', HSE_WorkReference_ID: 'Work Reference' };
 const byName = Object.fromEntries(HEADER.map((f) => [f[0], LABELS[f[0]] ? [f[0], LABELS[f[0]], ...f.slice(2)] : f]));
@@ -22,7 +23,6 @@ export default function IncidentPage() {
 
   const docs = withCurrent(options.docs, id, doc?.DocumentNo);
   const at = docs.findIndex(([v]) => String(v) === String(id));
-  const nav = [['first', 'Pertama', 0], ['prev', 'Sebelumnya', at - 1], ['next', 'Berikutnya', at + 1], ['last', 'Terakhir', docs.length - 1]];
 
   const field = (name) => {
     const f = byName[name];
@@ -46,16 +46,15 @@ export default function IncidentPage() {
           </div>
           <button type="button" className="inc-btn" disabled={!ready || !['IN', 'AO'].includes(status)} onClick={form.createCapa}>Buat CAPA</button>
           <div className="inc-nav">
-            {nav.map(([icon, label, to]) => (
-              <IconButton key={label} icon={icon} label={label} size={26} disabled={to < 0 || to >= docs.length || to === at} onClick={() => form.openDoc(docs[to][0])} />
-            ))}
-            <span>{at + 1}/{docs.length}</span>
-            <IconButton icon="plus" label="Dokumen baru" variant="add" size={26} onClick={() => form.openDoc('')} />
-            <select aria-label="Nomor dokumen" value={id || ''} onChange={(e) => form.openDoc(e.target.value)}>
+            <RecordNav ids={docs.map(([v]) => v)} current={id} onOpen={form.openDoc}>
+              <select aria-label="Nomor dokumen" value={id || ''} onChange={(e) => form.openDoc(e.target.value)}>
               <option value="">Dokumen baru</option>
               {/* cukup nomor dokumen, uraian sudah tampil di form */}
               {docs.map(([v, l]) => <option key={v} value={v}>{String(l).split(' - ')[0]}</option>)}
             </select>
+            </RecordNav>
+            <span>{at + 1}/{docs.length}</span>
+            <IconButton icon="plus" label="Dokumen baru" variant="add" size={26} onClick={() => form.openDoc('')} />
           </div>
           <button type="button" className="inc-btn" disabled={busy || !open} onClick={form.save}>Simpan</button>
           <button type="button" className="inc-btn" disabled={!ready || !hasPermit || !LOADABLE.includes(status)} onClick={form.loadPermit}>Ambil data</button>

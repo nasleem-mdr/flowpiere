@@ -9,6 +9,7 @@ import PageHead, { sidePadding } from '../components/PageHead';
 import { fieldCls, fieldStyle } from '../components/PermitHeaderForm';
 import RiskMatrixDetail, { LEVELS, levelName } from '../components/RiskMatrixDetail';
 import useRiskSetup from '../hooks/useRiskSetup';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 function RiskTab() {
   const data = useRiskSetup();
@@ -44,13 +45,11 @@ function RiskTab() {
     <div className="permit-page rs-page bg-slate-50 text-neutral-900" style={{ height: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
         <PageHead title="Risk Setup" text="Rentang skor Risk Level dan Risk Matrix.">
-          <IconButton icon="first" label="Record pertama" size={32} disabled={index === 0} onClick={() => setIndex(0)} />
-          <IconButton icon="prev" label="Record sebelumnya" size={32} disabled={index === 0} onClick={() => setIndex(index - 1)} />
-          <select aria-label="Buka Risk Level" className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={index} onChange={(e) => setIndex(Number(e.target.value))}>
+          <RecordNav ids={LEVELS.map((_, i) => i)} current={index} onOpen={setIndex}>
+            <select aria-label="Buka Risk Level" className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={index} onChange={(e) => setIndex(Number(e.target.value))}>
             {LEVELS.map(([v, name], i) => <option key={v} value={i}>{name}{bands.some((b) => b.RiskLevel === v) ? '' : ' (belum dibuat)'}</option>)}
           </select>
-          <IconButton icon="next" label="Record berikutnya" size={32} disabled={index === LEVELS.length - 1} onClick={() => setIndex(index + 1)} />
-          <IconButton icon="last" label="Record terakhir" size={32} disabled={index === LEVELS.length - 1} onClick={() => setIndex(LEVELS.length - 1)} />
+          </RecordNav>
           <IconButton icon="save" label="Simpan" variant="add" type="submit" form="rs-header" disabled={data.busy || (!!band && !dirty)} />
           <IconButton icon="generate" label={unsaved ? 'Simpan perubahan Risk Level dulu' : 'Generate Matrix'} variant="add"
             disabled={data.busy || unsaved || !validSize || !data.bands.length} onClick={() => setConfirming(true)} />

@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { LogoIconW } from '@/shared/components/icon';
-import { getMenuSections, groupIcons } from '@/config/menuConfig';
+import { getMenuSections, groupIcons, menuSections as allSections } from '@/config/menuConfig';
 import { useAccess } from '@/context/AccessContext';
 import '@/css/Sidebar.css';
 import '@/css/SidebarSubmenu.css';
@@ -59,6 +59,7 @@ const ChevronIcon = () => (
 
 export default function Sidebar({ isCollapsed, setIsCollapsed }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { canView, loading } = useAccess();
   const isMobile = useIsMobile();
 
@@ -82,6 +83,37 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }) {
   const [collapsedSections, setCollapsedSections] = useState(() =>
     Object.fromEntries(menuSections.map(s => [s.sectionKey, !!s.defaultCollapsed]))
   );
+
+  // Pencarian menu: mencakup seluruh menuConfig (termasuk laporan), tetap mengikuti hak akses
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const results = words.length === 0 ? [] : [...new Map(
+    allSections.flatMap(section => section.items
+      .filter(item => !item.windowKey || canView(item.windowKey))
+      .map(item => ({ ...item, where: [section.sectionLabel, item.group].filter(Boolean).join(' › ') })))
+      .filter(item => words.every(w => `${item.label} ${item.where}`.toLowerCase().includes(w)))
+      .map(item => [item.path, item])
+  ).values()];
+
+  const openResult = (path) => {
+    setQuery('');
+    setIsCollapsed(true);
+    navigate(path);
+  };
+
+  const onSearchKey = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setCursor(c => (c + step + results.length) % (results.length || 1));
+    } else if (e.key === 'Enter' && results[cursor]) {
+      openResult(results[cursor].path);
+    } else if (e.key === 'Escape' && query) {
+      e.stopPropagation(); // Escape pertama mengosongkan pencarian, bukan menutup panel
+      setQuery('');
+    }
+  };
 
   // Submenu tertutup secara default
   const [openGroups, setOpenGroups] = useState({});
@@ -233,8 +265,33 @@ export default function Sidebar({ isCollapsed, setIsCollapsed }) {
           </button>
         </div>
 
+        {!compact && (
+          <div className="sidebar-search">
+            <input
+              type="search"
+              value={query}
+              placeholder="Cari menu..."
+              aria-label="Cari menu"
+              onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
+              onKeyDown={onSearchKey}
+            />
+          </div>
+        )}
+
         <nav className="sidebar-nav">
-          {menuSections
+          {!compact && words.length > 0 ? (
+            results.length === 0 ? <p className="sidebar-search-empty">Menu tidak ditemukan</p> : results.map((item, i) => (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => { setQuery(''); setIsCollapsed(true); }}
+                className={`nav-item ${i === cursor ? 'is-cursor' : ''} ${location.pathname === item.path ? 'active' : ''}`}
+              >
+                <div className="nav-icon">{item.icon}</div>
+                <span className="nav-label">{item.label}<small>{item.where}</small></span>
+              </Link>
+            ))
+          ) : menuSections
             .map(section => ({
               ...section,
               items: section.items.filter(item => !item.windowKey || canView(item.windowKey)),

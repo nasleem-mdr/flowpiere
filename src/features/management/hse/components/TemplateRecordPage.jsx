@@ -5,6 +5,7 @@ import IconButton from './IconButton';
 import PageHead, { sidePadding } from './PageHead';
 import { fieldCls, fieldStyle } from './PermitHeaderForm';
 import '@/css/PermitContainer.css';
+import RecordNav from '@/features/management/shared/components/RecordNav';
 
 // Satu record per halaman seperti RiskSetupPage. children(record) = detail di bawah header
 export default function TemplateRecordPage({ title, text, defaults, children, ...config }) {
@@ -50,14 +51,12 @@ export default function TemplateRecordPage({ title, text, defaults, children, ..
     <div className="permit-page bg-slate-50 text-neutral-900" style={{ height: 'auto', padding: 'clamp(8px, 3vw, 24px)' }}>
       <div className="border-2 border-cyan-300 bg-white">
         <PageHead title={title} text={text}>
-          <IconButton icon="first" label="Record pertama" size={32} disabled={!rows.length || index === 0} onClick={() => go(0)} />
-          <IconButton icon="prev" label="Record sebelumnya" size={32} disabled={index <= 0} onClick={() => go(index - 1)} />
-          <select aria-label={`Buka ${title}`} className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={record?.id ?? ''} onChange={(e) => setCurrentId(e.target.value ? Number(e.target.value) : 'new')}>
+          <RecordNav ids={rows.map((r) => r.id)} current={record?.id} onOpen={setCurrentId}>
+            <select aria-label={`Buka ${title}`} className={`${fieldCls} sm:!w-56`} style={fieldStyle} value={record?.id ?? ''} onChange={(e) => setCurrentId(e.target.value ? Number(e.target.value) : 'new')}>
             <option value="">Record baru</option>
             {rows.map((r) => <option key={r.id} value={r.id}>{r.Name}</option>)}
           </select>
-          <IconButton icon="next" label="Record berikutnya" size={32} disabled={isNew || index === last} onClick={() => go(index + 1)} />
-          <IconButton icon="last" label="Record terakhir" size={32} disabled={!rows.length || index === last} onClick={() => go(last)} />
+          </RecordNav>
           <IconButton icon="plus" label="Record baru" variant="add" size={32} disabled={busy || isNew} onClick={() => setCurrentId('new')} />
           <IconButton icon="save" label="Simpan" variant="add" type="submit" form={config.table} disabled={busy} />
           <IconButton icon="trash" label="Hapus" variant="remove" disabled={busy || !record} onClick={() => setConfirming(true)} />
