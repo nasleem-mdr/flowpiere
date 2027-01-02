@@ -1,10 +1,11 @@
 import React from 'react';
-import { TbDeviceFloppy, TbPlus, TbTrash } from 'react-icons/tb';
+import { TbDeviceFloppy, TbPlus, TbPrinter, TbTrash } from 'react-icons/tb';
 import { btn, dark } from './common';
 
 const ACTIONS = {
   save: { Icon: TbDeviceFloppy, style: dark },
   add: { Icon: TbPlus },
+  print: { Icon: TbPrinter },
   remove: { Icon: TbTrash, style: { color: '#dc2626', borderColor: '#dc2626' } },
 };
 

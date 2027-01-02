@@ -12,6 +12,8 @@ import CopyPlans from './CopyPlans';
 import CopyTools from './CopyTools';
 import RecordNav from '@/features/management/shared/components/RecordNav';
 import useFillHeight from '@/shared/hooks/useFillHeight';
+import { useOrgInfo } from '@/shared/hooks/useOrgInfo';
+import { generateWorkPlanPDF, generateSurveyPDF } from '../utils/generateProcurePDF';
 import { btn, dark, body } from './common';
 import { DOCS, loadOptions, runProcess } from '../procureForms';
 import '@/css/PermitContainer.css';
@@ -32,6 +34,12 @@ function Sheet({ kind }) {
   const [message, setMessage] = useState(null);
   const [pending, setPending] = useState(null); // doc-action yang menunggu konfirmasi
   const fail = (e) => setMessage({ error: true, text: e.message });
+  const [printing, setPrinting] = useState(false);
+  const { orgInfo, loading: orgLoading } = useOrgInfo(doc ? fkId(doc.AD_Org_ID) : undefined);
+  const print = async () => {
+    setPrinting(true); setMessage(null);
+    try { await (kind === 'plan' ? generateWorkPlanPDF : generateSurveyPDF)(doc.id, orgInfo); } catch (e) { fail(e); } finally { setPrinting(false); }
+  };
   const status = doc ? fkId(doc.DocStatus) : 'DR';
   const open = ['DR', 'NA', 'IN'].includes(status);
 
@@ -99,6 +107,7 @@ function Sheet({ kind }) {
           {status === 'CO' && action('RE', 'Reactivate')}
           {kind === 'plan' && status === 'CO' && action('CL', 'Close')}
           {kind === 'survey' && status === 'CO' && <button type="button" className={btn} style={dark} disabled={busy} onClick={() => act(() => runProcess('nsp_generaterequisition', table, doc.id))}>Generate FPB</button>}
+          {doc && <IconAction action="print" label={`Cetak PDF ${title}`} disabled={busy || printing || orgLoading} onClick={print} />}
         </div>
         {message && <p role="alert" className={`permit-alert rounded ${message.error ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>{message.text}</p>}
         <section className="permit-form border border-slate-300 bg-white">
